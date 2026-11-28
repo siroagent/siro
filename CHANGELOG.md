@@ -2,6 +2,10 @@
 
 Dates are UTC.
 
+## 2026-11-29
+
+- `/openapi.json` names a contact: info@siroagent.com.
+
 ## 2026-11-28
 
 - Agent plugin for Claude Code, Cursor and Codex (`plugin/`): the remote catalog, the local wallet over `siro mcp` and a skill with the money rules. The skill is also at `/skill.md` and installs with `npx skills add siroagent/siro`.

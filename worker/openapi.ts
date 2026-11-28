@@ -81,6 +81,7 @@ export function openapi(env: Env, version: string) {
       version,
       description: "Pay-per-call AI, media, on-chain data, tokenized stocks and prediction markets for agents over x402.",
       "x-guidance": GUIDANCE,
+      contact: { name: "Siro", email: "info@siroagent.com", url: `${SITE}/docs` },
     },
     servers: [{ url: SITE }],
     externalDocs: { url: `${SITE}/docs` },

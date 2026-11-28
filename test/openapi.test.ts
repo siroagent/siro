@@ -9,6 +9,7 @@ describe("/openapi.json", () => {
     expect(doc.openapi).toBe("3.1.0");
     expect(doc.info.title).toBe("Siro");
     expect(doc.info["x-guidance"].length).toBeGreaterThan(50);
+    expect(doc.info.contact.email).toBe("info@siroagent.com");
   });
 
   it("prices every listed tool as the quote does, and keeps the router dynamic", () => {
