@@ -25,4 +25,12 @@ describe("agent plugin", () => {
     }
     expect(readFileSync("plugin/skills/siro/SKILL.md", "utf8")).toContain(`siroagent-${CLI}.tgz`);
   });
+
+  it("keeps the directory plugin read-only: only the remote catalog, no local server, no credential", () => {
+    const s = json("plugin-catalog/.mcp.json").mcpServers;
+    expect(Object.keys(s)).toEqual(["siro-catalog"]);
+    expect(s["siro-catalog"].url).toBe("https://siroagent.com/mcp");
+    for (const f of ["plugin-catalog/.mcp.json", "plugin-catalog/skills/siro-catalog/SKILL.md", "plugin-catalog/.claude-plugin/plugin.json"])
+      expect(readFileSync(f, "utf8")).not.toMatch(/SIRO_PASSWORD|"command"/);
+  });
 });

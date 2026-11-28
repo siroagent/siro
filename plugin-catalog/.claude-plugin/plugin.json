@@ -1,0 +1,12 @@
+{
+  "name": "siroagent-catalog",
+  "displayName": "Siro Catalog",
+  "version": "0.1.0",
+  "description": "Read-only catalog of Siro's pay-per-call x402 tools: find a tool, see its USD price and input schema, and search other x402 services. Nothing in this plugin pays or reads a wallet.",
+  "author": { "name": "siroagent", "url": "https://siroagent.com" },
+  "homepage": "https://siroagent.com/docs#mcp",
+  "repository": "https://github.com/siroagent/siro",
+  "privacyPolicyUrl": "https://siroagent.com/privacy",
+  "license": "MIT",
+  "keywords": ["x402","mcp","agents","pricing","catalog","robinhood-chain","base"]
+}

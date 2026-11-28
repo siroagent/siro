@@ -5,6 +5,7 @@ Dates are UTC.
 ## 2026-11-29
 
 - `/openapi.json` names a contact: info@siroagent.com.
+- `plugin-catalog/`: a read-only plugin (remote catalog and a skill, no local wallet) for plugin directories that do not accept local servers.
 
 ## 2026-11-28
 

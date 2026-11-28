@@ -100,6 +100,7 @@ migrations/    D1 schema, applied in order
 test/          unit tests (Vitest), no network
 mcp-registry/  server.json for the official MCP Registry
 plugin/        Claude Code, Cursor and Codex plugin: MCP config, skill, /siro:setup
+plugin-catalog/ read-only plugin for the Claude directory: remote catalog and a skill, no wallet
 examples/      agent framework samples that pay through the local wallet
 ```
 
