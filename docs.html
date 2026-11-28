@@ -37,6 +37,7 @@
           <li><a href="#wallet">The agent wallet</a></li>
           <li><a href="#cli">CLI</a></li>
           <li><a href="#mcp">MCP server</a></li>
+          <li><a href="#plugins">Agent plugins</a></li>
           <li><a href="#sdk">SDK</a></li>
           <li><a href="#discovery">Paying x402 services outside Siro</a></li>
           <li><a href="#swaps">Swaps</a></li>
@@ -406,6 +407,22 @@ siro history</code></pre>
           <div><dt><code>siro_swap</code></dt><dd>Run a swap. Off until you run <code class="inline">siro limits --mcp-swaps on</code>, then capped per swap.</dd></div>
           <div><dt><code>siro_history</code></dt><dd>Recent payments and swaps.</dd></div>
         </dl>
+      </section>
+
+      <section id="plugins" class="doc">
+        <h2>Agent plugins</h2>
+        <p>The Siro plugin gives Claude Code, Cursor and Codex access to the remote catalog, the local wallet and the Siro skill.</p>
+        <figure class="code-box display">
+          <figcaption class="display__bar"><b id="code-plugin-install">Install in Claude Code</b><span class="code-box__end"><span>Shell</span><button class="key key--sm" type="button" id="copy-plugin-install" data-copy aria-labelledby="copy-plugin-install code-plugin-install">Copy</button></span></figcaption>
+<pre class="code" tabindex="0" role="group" aria-labelledby="code-plugin-install"><code>/plugin marketplace add siroagent/siro
+/plugin install siro@siro</code></pre>
+        </figure>
+        <p>Cursor reads <code class="inline">.cursor-plugin/</code>, and Codex reads <code class="inline">.agents/plugins/</code>. The local wallet command <code class="inline">siro mcp</code> reads <code class="inline">SIRO_PASSWORD</code> from its environment.</p>
+        <p>For an agent that reads skills, you can also install <a href="/skill.md">the Siro skill</a> on its own.</p>
+        <figure class="code-box display">
+          <figcaption class="display__bar"><b id="code-skill-install">Install the skill</b><span class="code-box__end"><span>Shell</span><button class="key key--sm" type="button" id="copy-skill-install" data-copy aria-labelledby="copy-skill-install code-skill-install">Copy</button></span></figcaption>
+<pre class="code" tabindex="0" role="group" aria-labelledby="code-skill-install"><code>npx skills add siroagent/siro</code></pre>
+        </figure>
       </section>
 
       <section id="sdk" class="doc" data-check="package">
