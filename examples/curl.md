@@ -67,6 +67,10 @@ tokens have six decimals, so divide the amount by 1,000,000 to read the price
 in whole tokens; retain the original integer string when signing. Use the
 returned options rather than assuming a fixed price, recipient, or network list.
 
+`maxTimeoutSeconds` gives the payment authorization window in seconds. Siro's
+EVM client sets `validBefore` to the current time plus this value, capped at
+300 seconds. This is separate from curl's `--max-time` transfer timeout.
+
 ## What an EVM client signs next
 
 After checking one EVM option against its spending limit, the client signs an

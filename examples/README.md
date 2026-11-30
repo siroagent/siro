@@ -1,5 +1,7 @@
 # Examples
 
+For an unpaid x402 quote without a wallet or API key, see the [curl walkthrough](curl.md).
+
 Each example gives an agent framework the local Siro wallet as an MCP server (`siro mcp`) and asks one question that needs two paid tools:
 
 1. `gas-now` ($0.001): the current gas price on Robinhood Chain.
