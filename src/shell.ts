@@ -320,7 +320,10 @@ export function mountShell(page: Page) {
   // Ask draws its own 48px app bar and has no dock or footer; every other page gets the full frame.
   if (page !== "ask") {
     document.body.insertAdjacentHTML("afterbegin", rail(page));
-    document.querySelector(".rail")?.insertAdjacentHTML("afterend", tokenStrip());
+    // A page may ship the strip in its own HTML (the homepage does, for readers without scripts); move it, don't add a second.
+    const railEl = document.querySelector(".rail"), own = document.querySelector("body > .tok");
+    if (own) railEl?.after(own);
+    else railEl?.insertAdjacentHTML("afterend", tokenStrip());
     document.body.insertAdjacentHTML("beforeend", footer() + dock(page));
     stats();
   } else {
