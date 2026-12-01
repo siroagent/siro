@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SIRO · Siro</title>
+  <meta name="description" content="What the $SIRO token does inside Siro, read from the code and the chain: the contract, the holder price, free data runs, and what is dated and what is not.">
+  <link rel="canonical" href="https://siroagent.com/siro">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://siroagent.com/siro">
+  <meta property="og:title" content="SIRO · Siro">
+  <meta property="og:description" content="What $SIRO does inside Siro, read from the code and the chain.">
+  <meta property="og:image" content="https://siroagent.com/og.jpg?v=2">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@siro_agent">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#f2f3f5">
+</head>
+<body>
+<main id="main">
+  <div class="wrap">
+    <header class="tok-page__head grid">
+      <h1>SIRO</h1>
+      <p class="lede">What the $SIRO token does inside Siro, read from the code and the chain. Every line here can be checked; nothing here is a price.</p>
+    </header>
+
+    <section class="tok-page__sec" aria-labelledby="ca-h">
+      <h2 id="ca-h">The contract</h2>
+      <dl class="tok-page__facts">
+        <div><dt>Contract</dt><dd><code class="tok-page__ca">0x4471866fee3309c542386ff2a2ffa755e8298497</code> <button class="key key--sm" type="button" data-copy-ca>Copy</button></dd></div>
+        <div><dt>Chain</dt><dd>Robinhood Chain. The only official contract; other tokens with the ticker SIRO are not Siro's.</dd></div>
+        <div><dt>Launched</dt><dd><time datetime="2026-11-25">25 Nov 2026</time> on Pons. On-chain name: Super Intelligence Router, 1,000,000,000 supply.</dd></div>
+        <div><dt>Dev buy</dt><dd>100% burned five minutes after launch: 64,771,269 $SIRO (6.48% of supply) sent to the dead address. <a href="https://robinhoodchain.blockscout.com/tx/0x4adbea8b8067587a281ad50f79de03fe512f53d2a4f096ea74f8d279300f1cdd" target="_blank" rel="noopener noreferrer">The transaction</a>.</dd></div>
+        <div><dt>Contract check</dt><dd>Run on <time datetime="2026-11-30">30 Nov 2026</time> with Siro's own <a href="/tools/contract-check">Contract Check</a>, paid like any other call: no <code class="inline">owner()</code> function and no proxy, so the code cannot be swapped for a new version. That is all the check reads; it is not an audit.</dd></div>
+        <div><dt>Explorer</dt><dd><a href="https://robinhoodchain.blockscout.com/token/0x4471866fee3309c542386ff2a2ffa755e8298497" target="_blank" rel="noopener noreferrer">Blockscout</a> · machine-readable at <a href="/.well-known/siro-token.json"><code class="inline">/.well-known/siro-token.json</code></a></dd></div>
+      </dl>
+    </section>
+
+    <div class="rails tok-page__rails" aria-hidden="true"></div>
+
+    <section class="tok-page__sec" aria-labelledby="use-h">
+      <h2 id="use-h">What it does in the product</h2>
+      <p class="tok-page__p">A wallet that holds $SIRO is quoted a lower price for every Siro tool and runs Siro's data tools free a few times a day. The balance is read on-chain when the quote is made and again when the payment is checked. No sign-up, nothing locked, and tools are still paid in USDG or USDC.</p>
+      <div class="hold__body">
+        <table class="table hold__tiers">
+          <caption class="sr">$SIRO holder tiers</caption>
+          <thead><tr><th scope="col">The paying wallet holds</th><th scope="col" class="num">Every tool</th><th scope="col" class="num">Free data runs a day</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Under 1,000,000 $SIRO</th><td class="num">List price</td><td class="num">None</td></tr>
+            <tr><th scope="row">1,000,000 $SIRO</th><td class="num">25% off</td><td class="num">10</td></tr>
+            <tr><th scope="row">10,000,000 $SIRO</th><td class="num">50% off</td><td class="num">30</td></tr>
+          </tbody>
+        </table>
+        <form class="hold__check face" id="hold-check" novalidate>
+          <label class="field" for="hold-addr"><span>Check a wallet</span><input id="hold-addr" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="42" placeholder="0x…" aria-describedby="hold-out"></label>
+          <button class="key" type="submit">Check</button>
+          <p class="hold__out small" id="hold-out" role="status">Reads <span class="mono">GET /api/holder/&lt;address&gt;</span>, free.</p>
+        </form>
+      </div>
+      <ul class="hold__how small">
+        <li><b>Holder price.</b> Send the paying address in <span class="mono">x-siro-holder</span>; the 402 quote comes back at the holder price, and the payment must come from that same wallet. Ask and the tool pages do this for you.</li>
+        <li><b>Free runs.</b> Gas Now, Wallet Balances, Token Snapshot, Contract Check, New Pools, Stock Tokens and Prediction Markets. The wallet signs a one-day holder pass; no money moves.</li>
+        <li><b>Where it works.</b> Over HTTP, on this site, in the <span class="mono">siro</span> CLI and in its local MCP server. Details in <a href="/docs">Docs</a>.</li>
+      </ul>
+      <figure class="tok-page__code">
+<pre class="code" tabindex="0" aria-label="Read a wallet's holder tier"><code><span class="c"># any wallet, free</span>
+curl https://siroagent.com/api/holder/0xYourWallet
+
+<span class="c"># from the CLI wallet: balance, tier, free runs left today</span>
+siro holder</code></pre>
+      </figure>
+    </section>
+
+    <div class="rails tok-page__rails" aria-hidden="true"></div>
+
+    <section class="tok-page__sec" aria-labelledby="log-h">
+      <h2 id="log-h">Dated</h2>
+      <table class="table ship__table">
+        <caption class="sr">$SIRO in Siro, oldest first</caption>
+        <thead><tr><th scope="col">Date</th><th scope="col">What went live</th></tr></thead>
+        <tbody>
+          <tr><td><time datetime="2026-11-25">25 Nov 2026</time></td><td><p>$SIRO launched on Robinhood Chain; dev buy burned; the contract shown on every page of this site.</p></td></tr>
+          <tr><td><time datetime="2026-11-27">27 Nov 2026</time></td><td><p>Holder price (25% and 50% off) in every 402 quote, free daily data runs with a signed holder pass, and <span class="mono">GET /api/holder</span>.</p></td></tr>
+          <tr><td><time datetime="2026-11-27">27 Nov 2026</time></td><td><p>CLI 0.1.3: <span class="mono">siro holder</span>, the holder price in <span class="mono">siro call</span>, and <span class="mono">siro_holder</span> in the local MCP server.</p></td></tr>
+          <tr><td><time datetime="2026-11-30">30 Nov 2026</time></td><td><p>Siro ran its own Contract Check on $SIRO: no owner function, no proxy.</p></td></tr>
+          <tr><td><time datetime="2026-12-01">1 Dec 2026</time></td><td><p>This page, and the official links in <span class="mono">/.well-known/siro-token.json</span>.</p></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="tok-page__sec" aria-labelledby="next-h">
+      <h2 id="next-h">Next</h2>
+      <p class="tok-page__p">No dates until it is live. Tracked in the open on GitHub.</p>
+      <table class="table ship__table">
+        <caption class="sr">Planned, without dates</caption>
+        <thead><tr><th scope="col">When</th><th scope="col">What</th></tr></thead>
+        <tbody>
+          <tr><td class="ship__later">Later</td><td><b>Holder price in the remote MCP server</b><p><span class="mono">siro_call</span> over the hosted MCP endpoint quotes the holder price too. <a href="https://github.com/siroagent/siro/issues/1" target="_blank" rel="noopener noreferrer">Issue #1</a>.</p></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="tok-page__sec tok-page__not" aria-labelledby="not-h">
+      <h2 id="not-h">What this page does not say</h2>
+      <p class="tok-page__p">No price, no targets, no yield and no promised buybacks. $SIRO is never spent or locked to use Siro. It lowers the price of the tools and nothing more.</p>
+    </section>
+  </div>
+</main>
+<script type="module" src="/src/siro/main.ts"></script>
+</body>
+</html>

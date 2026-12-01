@@ -4,6 +4,8 @@ Dates are UTC.
 
 ## 2026-12-01
 
+- `/siro`: what the $SIRO token does inside Siro. The contract and its checks, holder tiers with a wallet check, dated changes and what comes next. Linked from the footer, the More menu and search as SIRO.
+- The homepage carries the official contract in its HTML, not only through scripts.
 - Footer, More menu and 404 page link the Telegram group; the footer names a contact address, info@siroagent.com.
 - `/.well-known/siro-token.json` lists the official X, Telegram and GitHub links.
 - CLI and docs examples use a neutral city in the `siro pay` weather call.

@@ -17,7 +17,7 @@ export const EMAIL = "info@siroagent.com";
 export const GITHUB_URL = "https://github.com/siroagent/siro";
 const GITHUB_ICON = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>`;
 
-export type Page = "home" | "ask" | "tools" | "budget" | "activity" | "docs" | "shipped" | "sell" | "privacy" | "404";
+export type Page = "home" | "ask" | "tools" | "budget" | "activity" | "docs" | "shipped" | "sell" | "privacy" | "siro" | "404";
 
 /** The chrome ball as SVG: sky, horizon band, specular and rim light, lit from the top left. */
 export function ballSvg(size = 24, id = "b") {
@@ -46,6 +46,7 @@ const PAGES: { page: Page; href: string; name: string; what: string; alias: stri
   { page: "activity", href: "/activity", name: "Activity", what: "Every settled payment with its transaction hash.", alias: "ledger settlements payments receipts" },
   { page: "docs", href: "/docs", name: "Docs", what: "HTTP, CLI and MCP. How x402 pays for a call.", alias: "api developers cli mcp" },
   { page: "sell", href: "/sell", name: "Sell a tool", what: "List your API at a price per call. Buyers pay your address.", alias: "seller marketplace list earn provider" },
+  { page: "siro", href: "/siro", name: "SIRO", what: "What the $SIRO token does inside Siro: contract, holder price, free runs.", alias: "token holder tier discount contract ca siro" },
   { page: "shipped", href: "/shipped", name: "Shipped", what: "What is live, and what comes next.", alias: "roadmap changelog releases" },
   { page: "privacy", href: "/privacy", name: "Privacy", what: "What Siro keeps about a call, and how to delete a result.", alias: "data retention delete forget gdpr" },
 ];
@@ -89,6 +90,7 @@ function rail(page: Page) {
           <a href="/activity"${page === "activity" ? ' aria-current="page"' : ""}>Activity<small>${pageOf("activity").what}</small></a>
           <a href="/docs"${page === "docs" ? ' aria-current="page"' : ""}>Docs<small>${pageOf("docs").what}</small></a>
           <a href="/shipped"${page === "shipped" ? ' aria-current="page"' : ""}>Shipped<small>${pageOf("shipped").what}</small></a>
+          <a href="/siro"${page === "siro" ? ' aria-current="page"' : ""}>SIRO<small>${pageOf("siro").what}</small></a>
           <a href="${X_URL}" target="_blank" rel="noopener noreferrer">Siro on X<small>@siro_agent</small></a>
           <a href="${GITHUB_URL}" target="_blank" rel="noopener noreferrer">Source on GitHub<small>siroagent/siro</small></a>
           <a href="${TELEGRAM_URL}" target="_blank" rel="noopener noreferrer">Siro on Telegram<small>community chat</small></a>
@@ -131,7 +133,7 @@ function tokenLine() {
   return `<p class="foot__token label"><span>$${esc(TOKEN.ticker)} on ${esc(TOKEN.chain)}, the only official contract</span>
         <code class="foot__ca">${esc(TOKEN.ca)}</code>
         <button class="foot__copy" type="button" data-copy-ca>Copy</button>
-        <a href="${esc(TOKEN.explorer)}" target="_blank" rel="noopener noreferrer">Explorer</a>${chart}</p>`;
+        <a href="/siro">What it does</a><a href="${esc(TOKEN.explorer)}" target="_blank" rel="noopener noreferrer">Explorer</a>${chart}</p>`;
 }
 
 const COPY_ICON = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>`;
@@ -161,7 +163,7 @@ function footer() {
       <div class="foot__id"><span class="brand__mark">${MARK}</span><p>Siro routes your agent's paid calls through one capped budget.</p></div>
       <nav class="foot__links" aria-label="Footer">
         <p><span class="label">Use</span><a href="/ask">Ask</a><a href="/tools">Tools</a><a href="/budget">Budget</a></p>
-        <p><span class="label">Check</span><a href="/activity">Activity</a><a href="/shipped">Shipped</a><a href="/privacy">Privacy</a></p>
+        <p><span class="label">Check</span><a href="/activity">Activity</a><a href="/shipped">Shipped</a><a href="/siro">SIRO</a><a href="/privacy">Privacy</a></p>
         <p><span class="label">Build</span><a href="/docs">Docs</a><a href="/sell">Sell a tool</a><a href="/v1/resources">Catalog JSON</a><a href="/docs#mcp">MCP</a><a href="/docs#cli">CLI</a><a href="${GITHUB_URL}" target="_blank" rel="noopener noreferrer">Source on GitHub</a></p>
         <p><span class="label">Contact</span><a href="mailto:${EMAIL}">${EMAIL}</a></p>
         <p class="foot__social"><a class="foot__x" href="${GITHUB_URL}" target="_blank" rel="noopener noreferrer" aria-label="Siro source on GitHub (siroagent/siro)" title="siroagent/siro on GitHub">${GITHUB_ICON}</a><a class="foot__x" href="${X_URL}" target="_blank" rel="noopener noreferrer" aria-label="Siro on X (@siro_agent)" title="@siro_agent on X">${X_ICON}</a><a class="foot__x" href="${TELEGRAM_URL}" target="_blank" rel="noopener noreferrer" aria-label="Siro on Telegram" title="Siro community chat on Telegram">${TG_ICON}</a></p>

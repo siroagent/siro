@@ -1,0 +1,132 @@
+/* SIRO: what the token does inside Siro, set like Shipped (bench, hairline tables, no hero). The tier
+   table and wallet check repeat the homepage's, so their rules repeat here too. */
+
+.tok-page__head {
+  row-gap: 16px;
+  align-items: end;
+  padding: 64px 0 40px;
+}
+.tok-page__head h1 {
+  grid-column: 1 / span 6;
+}
+.tok-page__head .lede {
+  grid-column: 7 / -1;
+}
+.tok-page__sec {
+  margin-bottom: 48px;
+}
+.tok-page__sec h2 {
+  margin-bottom: 16px;
+}
+.tok-page__p {
+  max-width: 44em;
+  color: var(--ink-2);
+}
+.tok-page__rails {
+  margin: 56px 0;
+}
+
+/* The contract: label left, value right, a hairline under each. */
+.tok-page__facts {
+  margin: 0;
+}
+.tok-page__facts > div {
+  display: grid;
+  grid-template-columns: minmax(8rem, 2fr) minmax(0, 10fr);
+  gap: var(--gutter);
+  padding: 14px 0;
+  border-bottom: 1px solid var(--hair);
+}
+.tok-page__facts dt {
+  color: var(--label);
+}
+.tok-page__facts dd {
+  margin: 0;
+  max-width: 44em;
+  overflow-wrap: anywhere;
+}
+.tok-page__ca {
+  font: 15px/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+.tok-page__facts .key {
+  margin-left: 8px;
+  vertical-align: middle;
+}
+.tok-page__code {
+  margin: 32px 0 0;
+  max-width: 44rem;
+}
+.tok-page__not .tok-page__p {
+  color: var(--ink);
+}
+
+.hold__body {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--gutter);
+  align-items: start;
+  margin-top: 32px;
+}
+.hold__tiers thead th {
+  position: static;
+}
+.hold__tiers td,
+.hold__tiers tbody th {
+  padding: 14px 12px 14px 0;
+  border-bottom: 1px solid var(--hair);
+}
+.hold__check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+  padding: 18px;
+  border-radius: 6px;
+}
+.hold__check .field {
+  margin: 0;
+}
+.hold__out {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.hold__how {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gutter);
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+}
+.hold__how b {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+}
+
+@media (max-width: 899px) {
+  .tok-page__head {
+    padding: 40px 0 24px;
+  }
+  .tok-page__head h1,
+  .tok-page__head .lede {
+    grid-column: 1 / -1;
+  }
+  .hold__body,
+  .hold__how {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 559px) {
+  .tok-page__facts > div {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .tok-page__rails {
+    margin: 40px 0;
+  }
+}

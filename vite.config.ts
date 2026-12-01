@@ -15,6 +15,7 @@ export default defineConfig({
             activity: "activity.html",
             docs: "docs.html",
             shipped: "shipped.html",
+            siro: "siro.html",
             privacy: "privacy.html",
             sell: "sell.html",
             notFound: "404.html",
