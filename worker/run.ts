@@ -149,7 +149,7 @@ async function fetchCapped(env: Env, url: string, accept: string): Promise<{ byt
   let res: Response;
   try {
     // A Worker cannot fetch its own custom domain over the internet; serve those from assets.
-    const own = /^(www\.)?siroagent\.com$|^siro\.pawww\.sbs$/.test(new URL(url).hostname);
+    const own = /^(www\.)?siroagent\.com$/.test(new URL(url).hostname);
     res = own
       ? await env.ASSETS.fetch(new Request(new URL(new URL(url).pathname, "https://assets.local")))
       : await fetch(url, { headers: { accept, "user-agent": "SiroBot/1.0 (+https://siroagent.com)" }, redirect: "follow", cf: { cacheTtl: 60 } } as RequestInit);

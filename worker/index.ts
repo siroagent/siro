@@ -163,11 +163,11 @@ api.notFound((c) => c.json({ error: "not_found" }, 404));
 
 const app = new Hono<{ Bindings: Env }>();
 
-// One canonical host. www and the old staging host answer with a permanent redirect, path and query kept.
+// One canonical host. www answers with a permanent redirect, path and query kept.
 const CANONICAL = "siroagent.com";
 app.use("*", async (c, next) => {
   const url = new URL(c.req.url);
-  if (url.hostname !== CANONICAL && (url.hostname === `www.${CANONICAL}` || url.hostname === "siro.pawww.sbs")) {
+  if (url.hostname !== CANONICAL && url.hostname === `www.${CANONICAL}`) {
     url.hostname = CANONICAL;
     return c.redirect(url.toString(), 301);
   }

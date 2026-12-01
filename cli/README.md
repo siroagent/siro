@@ -29,7 +29,7 @@ siro call prediction-markets query="fed rates"
 siro call llm-auto prompt="Summarise this in two lines" tier=fast   # cheapest model that fits
 siro call flux-2-dev prompt="a chrome ball on brushed aluminium" --out tile.png
 siro discover weather
-siro pay https://x402.agentindex.world/weather city=Jakarta
+siro pay https://x402.agentindex.world/weather city=Austin
 siro swap 0.01 ETH USDG
 siro history
 ```

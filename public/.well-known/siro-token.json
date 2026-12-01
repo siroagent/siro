@@ -8,5 +8,10 @@
     "chart": null,
     "added": "2026-11-25T15:46:48Z"
   },
-  "note": "$SIRO on Robinhood Chain is the only token of Siro. Any other contract claiming to be ours is not."
+  "note": "$SIRO on Robinhood Chain is the only token of Siro. Any other contract claiming to be ours is not.",
+  "links": {
+    "x": "https://x.com/siro_agent",
+    "telegram": "https://t.me/siroagent_chat",
+    "github": "https://github.com/siroagent/siro"
+  }
 }

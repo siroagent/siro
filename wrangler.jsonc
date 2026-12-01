@@ -10,9 +10,8 @@
   },
   "routes": [
     { "pattern": "siroagent.com", "custom_domain": true },
-    // www and the old staging host answer with a 301 to siroagent.com (worker/index.ts).
-    { "pattern": "www.siroagent.com", "custom_domain": true },
-    { "pattern": "siro.pawww.sbs", "custom_domain": true }
+    // www answers with a 301 to siroagent.com (worker/index.ts).
+    { "pattern": "www.siroagent.com", "custom_domain": true }
   ],
   "d1_databases": [
     {
