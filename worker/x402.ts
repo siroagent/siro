@@ -235,6 +235,9 @@ export type Context402 = { resource: unknown; extensions: Record<string, unknown
  *  1,000 credits. Not for Solana (the buyer signed CDP's feePayer) or Robinhood Chain (not supported there). */
 export const PAYAI_URL = "https://facilitator.payai.network";
 const UNREACHABLE = 599;
+/** A verify that hangs this long counts as unreachable and fails over. Verify moves no money, so stopping early is
+ *  safe. Settle has no timeout: CDP may already have broadcast when it stops answering. */
+export const CDP_VERIFY_TIMEOUT_MS = 15_000;
 
 /** When CDP fails, may this call go to PayAI instead? Verify: on any 5xx. Settle: only when CDP could not be
  *  reached at all, because a settle 5xx may mean CDP already broadcast; the EIP-3009 nonce would stop a double
@@ -250,7 +253,7 @@ async function facilitator(env: Env, path: "verify" | "settle", p: PaymentPayloa
   const cdp = viaCdp(env, c);
   let res: Response;
   if (cdp) {
-    res = await cdpFetch(env, path, body).catch(() => new Response(null, { status: UNREACHABLE }));
+    res = await cdpFetch(env, path, body, path === "verify" ? AbortSignal.timeout(CDP_VERIFY_TIMEOUT_MS) : undefined).catch(() => new Response(null, { status: UNREACHABLE }));
     if (payaiFallback(path, res.status, c.vm)) {
       console.error(JSON.stringify({ event: "facilitator_failover", path, network: req.network, cdpStatus: res.status }));
       res = await post(PAYAI_URL);

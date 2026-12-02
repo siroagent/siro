@@ -40,12 +40,13 @@ export async function cdpJwt(env: Env, method: string, path: string): Promise<st
 
 export const cdpEnabled = (env: Env) => !!(env.CDP_API_KEY_ID && env.CDP_API_KEY_SECRET);
 
-export async function cdpFetch(env: Env, op: "verify" | "settle" | "supported", body?: unknown) {
+export async function cdpFetch(env: Env, op: "verify" | "settle" | "supported", body?: unknown, signal?: AbortSignal) {
   const path = `${new URL(CDP_FACILITATOR).pathname}/${op}`;
   const method = op === "supported" ? "GET" : "POST";
   return fetch(`${CDP_FACILITATOR}/${op}`, {
     method,
     headers: { authorization: `Bearer ${await cdpJwt(env, method, path)}`, "content-type": "application/json", "correlation-context": "source=siro" },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
   });
 }
