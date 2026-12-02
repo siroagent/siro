@@ -14,6 +14,11 @@ describe("featured partners", () => {
     expect(matchFeatured("can I sell this token? honeypot").map((f) => f.partner)).toContain("ApexFaucet");
     expect(matchFeatured("weather in Paris")).toEqual([]);
     expect(matchFeatured("spooled exits")).toEqual([]);
+    expect(matchFeatured("is it safe to buy this, any sell tax?").map((f) => f.partner)).toContain("Troya");
+    expect(matchFeatured("which kols called it")).toEqual([]);
+    expect(matchFeatured("NVDA stock token pools").map((f) => f.partner)).toContain("Bucks");
+    expect(matchFeatured("where do the v4 hook fees go").map((f) => f.url)).toContain("https://bucks-check.vercel.app/undertow");
+    expect(matchFeatured("hooked on stocks")).toEqual([]);
   });
 
   it("read the price and networks from a v2 402", () => {

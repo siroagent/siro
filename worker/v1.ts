@@ -270,3 +270,20 @@ v1.post("/:id", async (c) => {
     receipt: { network: req.network, asset: chain.symbol, amountUsd: Number(amount) / 1e6, payer, tx, ms, resultSha256: rr.sha, ...(picked ? { model: picked.model } : {}), ...(holder ? { holderDiscountPct: holder.tier.discountPct, fullPriceUsd: Number(full) / 1e6 } : {}), ...(pending ? { status: "pending" } : {}) },
   });
 });
+
+// GET answers with the same 402 quote as an unpaid POST, so scanners and preflight checks that probe with GET
+// (scvd, some directories) see a paid resource instead of a 404. Paying still happens over POST: the quote's
+// bazaar extension names the method, and a paid GET is turned away before anything is verified or charged.
+v1.get("/:id", async (c) => {
+  const r = byId(c.req.param("id"));
+  if (!r) return err(c, 404, "not_found", `No resource ${c.req.param("id")}. See GET /v1/resources.`);
+  if (c.req.header("payment-signature") ?? c.req.header("x-payment")) {
+    c.header("Allow", "POST");
+    return err(c, 405, "use_post", `Send the paid call as POST /v1/${r.id} with a JSON body. Nothing was charged.`);
+  }
+  if (!treasury(c.env)) return err(c, 503, "payments_not_configured", "Payments are not switched on yet.");
+  const reqs = r.slow
+    ? (await allRequirements(c.env, toUnits(r.price), SLOW_PAYMENT_SECONDS)).filter((q) => q.network.startsWith("eip155:"))
+    : await allRequirements(c.env, toUnits(r.price));
+  return paymentRequired(c, reqs, `${r.name}: ${r.summary}`, { extensions: { bazaar: bazaarExtension(r) } });
+});

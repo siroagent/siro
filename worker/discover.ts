@@ -39,12 +39,33 @@ export type Service = {
 
 /** Partner x402 services Siro shows first when a search matches. Each one is probed for its real 402
  *  before it is shown, so a partner appears only while its endpoint is up and payable. */
-export const FEATURED: { partner: string; name: string; url: string; words: string[] }[] = [
+export const FEATURED: { partner: string; name: string; url: string; method?: "GET" | "POST"; input?: Record<string, string>; words: string[] }[] = [
   {
     partner: "ApexFaucet",
     name: "Robinhood Chain launch feed with a real sell test",
     url: "https://apexfaucet.xyz/api/x402/robinhood-launch-feed",
     words: ["robinhood", "launch", "launches", "new token", "new tokens", "sell test", "can sell", "honeypot", "rug", "exit", "trap", "memecoin", "pool", "pools"],
+  },
+  // Lapis 2, Robinhood Chain partners. 402s read 1 Dec (UTC): Troya and Bucks take USDG on 4663.
+  {
+    partner: "Troya",
+    name: "Pre-trade gate: buy and sell test, real taxes and price impact at your size",
+    url: "https://troya.codes/api/gate/x402/check",
+    input: { token: "0x... (Robinhood Chain token)", amountEth: "0.01" },
+    words: ["pre trade", "before i buy", "before buying", "safe to buy", "is it safe", "honeypot", "can sell", "sell test", "buy tax", "sell tax", "taxes", "price impact", "gate"],
+  },
+  {
+    partner: "Bucks",
+    name: "Stock token pools: busiest pools, 24h volume, on-chain price vs the real stock",
+    url: "https://bucks-check.vercel.app/stocks/pools",
+    words: ["stock token", "stock tokens", "tokenized stock", "tokenized stocks", "stock pool", "stock pools", "stock premium", "on chain price", "real stock price"],
+  },
+  {
+    partner: "Bucks",
+    name: "Undertow: where a token's Uniswap v4 hook sends every trading fee, and who can change it",
+    url: "https://bucks-check.vercel.app/undertow",
+    input: { token: "0x...", chain: "rh" },
+    words: ["hook", "hooks", "v4 hook", "uniswap v4", "fee split", "where fees go", "fee recipient", "trading fees", "who gets the fees"],
   },
 ];
 const PROBE_FOR = 600;
@@ -97,8 +118,8 @@ export function matchFeatured(query: string) {
 export async function featured(env: Env, query: string): Promise<Service[]> {
   const found = await Promise.all(
     matchFeatured(query).map(async (f): Promise<Service | null> => {
-      const s = await probe(f.url);
-      return s?.payable ? { ...s, name: `${f.name} (${f.partner})`, featured: f.partner } : null;
+      const s = await probe(f.url, f.method);
+      return s?.payable ? { ...s, input: s.input ?? f.input ?? null, name: `${f.name} (${f.partner})`, featured: f.partner } : null;
     }),
   );
   const out = found.filter((s): s is Service => s !== null);
@@ -107,12 +128,14 @@ export async function featured(env: Env, query: string): Promise<Service[]> {
 }
 
 /** The service as its own 402 describes it, or null when it does not answer with a payable 402. */
-async function probe(url: string): Promise<Service | null> {
+async function probe(url: string, method: "GET" | "POST" = "GET"): Promise<Service | null> {
   const cache = caches.default;
   const key = new Request(`https://siroagent.com/__featured-probe?u=${encodeURIComponent(url)}`);
   const hit = await cache.match(key);
   if (hit) return (await hit.json()) as Service | null;
-  const res = await fetch(url, { headers: { accept: "application/json", "user-agent": "SiroDiscovery/1.0 (+https://siroagent.com)" }, signal: AbortSignal.timeout(8_000) }).catch(() => null);
+  const headers: Record<string, string> = { accept: "application/json", "user-agent": "SiroDiscovery/1.0 (+https://siroagent.com)" };
+  if (method === "POST") headers["content-type"] = "application/json";
+  const res = await fetch(url, { method, headers, body: method === "POST" ? "{}" : undefined, signal: AbortSignal.timeout(8_000) }).catch(() => null);
   let svc: Service | null = null;
   if (res?.status === 402) {
     let req: any = null;

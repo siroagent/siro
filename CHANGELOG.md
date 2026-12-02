@@ -4,6 +4,8 @@ Dates are UTC.
 
 ## 2026-12-01
 
+- Featured partners on Robinhood Chain: Troya's pre-trade gate, and Bucks stock token pools and Undertow (where a v4 hook sends trading fees). Each is shown only while its own 402 is live and payable; a partner can name its own input and HTTP method.
+- `GET /v1/<id>` answers with the same 402 quote as an unpaid POST, so scanners that probe with GET see a paid resource. Paid calls stay on POST; a paid GET gets 405 and is not charged.
 - `/siro`: what the $SIRO token does inside Siro. The contract and its checks, holder tiers with a wallet check, dated changes and what comes next. Linked from the footer, the More menu and search as SIRO.
 - The homepage carries the official contract in its HTML, not only through scripts.
 - Footer, More menu and 404 page link the Telegram group; the footer names a contact address, info@siroagent.com.
