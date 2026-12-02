@@ -16,6 +16,7 @@ export default defineConfig({
             docs: "docs.html",
             shipped: "shipped.html",
             siro: "siro.html",
+            guideMemoria: "guide-memoria.html",
             privacy: "privacy.html",
             sell: "sell.html",
             notFound: "404.html",

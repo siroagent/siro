@@ -2,6 +2,10 @@
 
 Dates are UTC.
 
+## 2026-12-02
+
+- Guide at `/guides/memoria`: give a Siro agent a Memoria memory, so it checks what it already paid for before it pays again. The Memoria side was reviewed by the Memoria team; linked from the MCP section of Docs.
+
 ## 2026-12-01
 
 - Featured partners on Robinhood Chain: Troya's pre-trade gate, and Bucks stock token pools and Undertow (where a v4 hook sends trading fees). Each is shown only while its own 402 is live and payable; a partner can name its own input and HTTP method.

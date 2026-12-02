@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Give your Siro agent a memory · Siro</title>
+  <meta name="description" content="Siro receipts plus Memoria memory: an agent checks what it already paid for before it pays again. Reviewed by the Memoria team.">
+  <link rel="canonical" href="https://siroagent.com/guides/memoria">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://siroagent.com/guides/memoria">
+  <meta property="og:title" content="Give your Siro agent a memory">
+  <meta property="og:description" content="Siro receipts plus Memoria memory: check before you pay again.">
+  <meta property="og:image" content="https://siroagent.com/og.jpg?v=2">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@siro_agent">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#f2f3f5">
+</head>
+<body>
+<main id="main">
+  <div class="wrap">
+    <header class="tok-page__head grid">
+      <h1>Give your Siro agent a memory</h1>
+      <p class="lede">Siro gives an agent one wallet for 67 paid AI and data tools, and every paid call returns a receipt. <a href="https://www.memoriaagent.site" target="_blank" rel="noopener noreferrer">Memoria</a> gives the same agent a signed, permissioned memory. Together, the agent remembers what it already paid for and checks its memory before it pays again.</p>
+    </header>
+
+    <section class="tok-page__sec" aria-labelledby="need-h">
+      <h2 id="need-h">What you need</h2>
+      <p class="tok-page__p"><b>Siro MCP, through the Siro CLI.</b> It pays from your CLI wallet, within the caps you set.</p>
+      <figure class="tok-page__code">
+<pre class="code" tabindex="0" aria-label="Install the Siro CLI"><code>npm i -g https://siroagent.com/cli/siro.tgz
+siro init
+siro limits --per-payment 0.10 --per-day 1</code></pre>
+      </figure>
+      <p class="tok-page__p">Then add <span class="mono">siro mcp</span> to your MCP client (Claude Code, Claude Desktop, Cursor, VS Code). Its tools include <span class="mono">siro_call</span>, which runs a paid tool and returns the receipt: the tool, the amount, the network, the payer, the transaction hash and a sha256 of the result.</p>
+      <p class="tok-page__p"><b>Memoria MCP.</b> Sign up at memoriaagent.site for an API key, then:</p>
+      <figure class="tok-page__code">
+<pre class="code" tabindex="0" aria-label="Add the Memoria MCP server"><code>claude mcp add --transport http memoria "https://www.memoriaagent.site/mcp" \
+  --header "Authorization: Bearer $MEMORIA_API_KEY"</code></pre>
+      </figure>
+      <p class="tok-page__p">If the Memoria tools don't show up in Claude Code, run <span class="mono">/mcp</span>, then Reconnect next to memoria.</p>
+    </section>
+
+    <div class="rails tok-page__rails" aria-hidden="true"></div>
+
+    <section class="tok-page__sec" aria-labelledby="loop-h">
+      <h2 id="loop-h">The loop</h2>
+      <p class="tok-page__p"><b>1. Before paying, ask Memoria.</b> <span class="mono">project: "siro"</span> keeps Siro results apart from the agent's other memories.</p>
+      <figure class="tok-page__code">
+<pre class="code" tabindex="0" aria-label="Search memory first"><code>find_memory(query: "contract check 0x4471…8497 on Robinhood Chain", project: "siro", topic: "siro")</code></pre>
+      </figure>
+      <p class="tok-page__p">If a recent memory answers the question, the agent uses it and pays nothing. Memories that helped before rank a little higher.</p>
+
+      <p class="tok-page__p"><b>2. If nothing fits, pay Siro.</b> The answer comes back with its receipt.</p>
+      <figure class="tok-page__code">
+<pre class="code" tabindex="0" aria-label="Run a paid Siro call"><code>siro_call(resource: "contract-check", input: { address: "0x4471…8497", network: "robinhood" })</code></pre>
+      </figure>
+
+      <p class="tok-page__p"><b>3. Save the result with its receipt.</b></p>
+      <figure class="tok-page__code">
+<pre class="code" tabindex="0" aria-label="Save the paid result"><code>save_memory(
+  note: "contract-check on 0x4471…8497 (Robinhood Chain): &lt;one-line result&gt;. Paid $0.005 USDG, tx 0x…, result sha256 …",
+  reason: "Paid Siro call; receipt from Siro",
+  project: "siro",
+  topic: "siro/contract-check",
+  confidence: "high",
+  source: "https://robinhoodchain.blockscout.com/tx/0x…"
+)</code></pre>
+      </figure>
+      <p class="tok-page__p">Keep the tx hash in the note: it is the proof the call was paid for. Siro also keeps a public ledger of settlements, readable at <span class="mono">GET https://siroagent.com/v1/payments?payer=&lt;your address&gt;</span>.</p>
+
+      <p class="tok-page__p"><b>4. Record whether it helped.</b> Outcomes are signed and free, and they push useful memories up in later searches.</p>
+      <figure class="tok-page__code">
+<pre class="code" tabindex="0" aria-label="Record the outcome"><code>record_outcome(memory_id: "mem-…", result: "success")</code></pre>
+      </figure>
+    </section>
+
+    <div class="rails tok-page__rails" aria-hidden="true"></div>
+
+    <section class="tok-page__sec" aria-labelledby="share-h">
+      <h2 id="share-h">Sharing across agents</h2>
+      <p class="tok-page__p">Memories are private to the agent that saved them. To let another agent reuse a paid result, save it with <span class="mono">visibility: "shared"</span> and <span class="mono">shared_with: ["&lt;agent ID&gt;"]</span>, or change it later with <span class="mono">share_memory</span>. Shared agents can only read the memory, and sharing only reaches agents in the same Memoria account. A research agent can pay once, and a trading agent can read the answer without paying again.</p>
+    </section>
+
+    <section class="tok-page__sec" aria-labelledby="good-h">
+      <h2 id="good-h">Good practice</h2>
+      <ul class="hold__how small">
+        <li>Save the result and the receipt, never wallet keys or Memoria keys.</li>
+        <li>Prices and on-chain data go stale. Put the date in the note, and re-run the paid call when the answer is time-sensitive.</li>
+        <li>Each Memoria search or save uses one Memoria action. A Siro call costs what its quote says, shown before the agent pays.</li>
+      </ul>
+      <p class="tok-page__p small">The Memoria side of this guide was reviewed by the Memoria team. Siro tools and prices: <a href="/docs">Docs</a>.</p>
+    </section>
+  </div>
+</main>
+<script type="module" src="/src/guide/main.ts"></script>
+</body>
+</html>
