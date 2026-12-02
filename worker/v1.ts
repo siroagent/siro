@@ -272,7 +272,7 @@ v1.post("/:id", async (c) => {
 });
 
 // GET answers with the same 402 quote as an unpaid POST, so scanners and preflight checks that probe with GET
-// (scvd, some directories) see a paid resource instead of a 404. Paying still happens over POST: the quote's
+// (x402 scanners and directories) see a paid resource instead of a 404. Paying still happens over POST: the quote's
 // bazaar extension names the method, and a paid GET is turned away before anything is verified or charged.
 v1.get("/:id", async (c) => {
   const r = byId(c.req.param("id"));
