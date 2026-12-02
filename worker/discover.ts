@@ -69,6 +69,13 @@ export const FEATURED: { partner: string; name: string; url: string; method?: "G
   },
 ];
 const PROBE_FOR = 600;
+/** A failed probe (timeout, cold start, no payable 402) is retried after a minute, not after ten. */
+const PROBE_RETRY = 60;
+
+/** Seconds to keep a probe result: a payable service for PROBE_FOR, a miss only for PROBE_RETRY. */
+export function probeTtl(svc: Service | null): number {
+  return svc?.payable ? PROBE_FOR : PROBE_RETRY;
+}
 
 export function normalize(it: any): Service | null {
   if (!it?.resource || !/^https:\/\//.test(it.resource)) return null;
@@ -150,7 +157,7 @@ async function probe(url: string, method: "GET" | "POST" = "GET"): Promise<Servi
       svc = normalize({ ...req, resource: url, description: r.description ?? req.description, serviceName: r.serviceName ?? null });
     }
   }
-  await cache.put(key, new Response(JSON.stringify(svc), { headers: { "content-type": "application/json", "cache-control": `max-age=${PROBE_FOR}` } }));
+  await cache.put(key, new Response(JSON.stringify(svc), { headers: { "content-type": "application/json", "cache-control": `max-age=${probeTtl(svc)}` } }));
   return svc;
 }
 
