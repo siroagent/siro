@@ -231,13 +231,31 @@ export function termsMatch(p: PaymentPayload, req: Requirements): string | null 
 /** What the facilitator sees: our own resource block and discovery metadata, whatever the client sent. */
 export type Context402 = { resource: unknown; extensions: Record<string, unknown> };
 
+/** Backup facilitator for the EVM chains CDP settles (Base, Arbitrum, Polygon). Public, no key for the first
+ *  1,000 credits. Not for Solana (the buyer signed CDP's feePayer) or Robinhood Chain (not supported there). */
+export const PAYAI_URL = "https://facilitator.payai.network";
+const UNREACHABLE = 599;
+
+/** When CDP fails, may this call go to PayAI instead? Verify: on any 5xx. Settle: only when CDP could not be
+ *  reached at all, because a settle 5xx may mean CDP already broadcast; the EIP-3009 nonce would stop a double
+ *  spend, but the buyer would get a misleading failure. */
+export const payaiFallback = (path: "verify" | "settle", status: number, vm: "evm" | "svm") =>
+  vm === "evm" && (path === "verify" ? status >= 500 : status === UNREACHABLE);
+
 async function facilitator(env: Env, path: "verify" | "settle", p: PaymentPayload, req: Requirements, ctx?: Context402) {
   const paymentPayload = { ...p, accepted: req, ...(ctx ? { resource: ctx.resource, extensions: { ...(p.extensions ?? {}), ...ctx.extensions } } : {}) };
   const body = { x402Version: 2, paymentPayload, paymentRequirements: req };
-  const cdp = viaCdp(env, chainFor(req.network));
-  const res = cdp
-    ? await cdpFetch(env, path, body)
-    : await fetch(`${env.FACILITATOR_URL}/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const post = (base: string) => fetch(`${base}/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const c = chainFor(req.network);
+  const cdp = viaCdp(env, c);
+  let res: Response;
+  if (cdp) {
+    res = await cdpFetch(env, path, body).catch(() => new Response(null, { status: UNREACHABLE }));
+    if (payaiFallback(path, res.status, c.vm)) {
+      console.error(JSON.stringify({ event: "facilitator_failover", path, network: req.network, cdpStatus: res.status }));
+      res = await post(PAYAI_URL);
+    }
+  } else res = await post(env.FACILITATOR_URL);
   const json = (await res.json().catch(() => ({}))) as Record<string, any>;
   const ext = res.headers.get("extension-responses");
   if (ext) {

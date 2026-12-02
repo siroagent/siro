@@ -96,3 +96,19 @@ describe("readQuote and choose", () => {
     expect(() => choose(q, CHAIN_KEYS)).toThrow(/only accepts exact\/eip155:1/);
   });
 });
+
+describe("PayAI failover", () => {
+  it("verify falls back on any CDP 5xx, EVM only", async () => {
+    const { payaiFallback } = await import("../worker/x402");
+    expect(payaiFallback("verify", 503, "evm")).toBe(true);
+    expect(payaiFallback("verify", 599, "evm")).toBe(true);
+    expect(payaiFallback("verify", 400, "evm")).toBe(false);
+    expect(payaiFallback("verify", 503, "svm")).toBe(false);
+  });
+  it("settle falls back only when CDP was unreachable", async () => {
+    const { payaiFallback } = await import("../worker/x402");
+    expect(payaiFallback("settle", 599, "evm")).toBe(true);
+    expect(payaiFallback("settle", 502, "evm")).toBe(false);
+    expect(payaiFallback("settle", 599, "svm")).toBe(false);
+  });
+});
