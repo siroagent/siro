@@ -62,3 +62,20 @@ export async function confirmPending(env: Env, max = 10) {
     console.error(JSON.stringify({ event: "confirm_pending_failed", err: String(e).slice(0, 200) }));
   }
 }
+
+/**
+ * The same totals without the Siro team's own wallets (PROOF_PAYERS). `returning` = wallets that paid on 2+ UTC days.
+ * The largest wallet is also taken out, so no single payer can carry the picture unseen.
+ */
+export function outsideTeam(rows: { payer: string; calls: number; amount: number; days: number }[]) {
+  const out = rows.filter((r) => !PROOF_PAYERS.has(r.payer.toLowerCase()));
+  const sum = (xs: typeof out) => ({ payers: xs.length, paidCalls: xs.reduce((a, r) => a + r.calls, 0), volumeUsd: xs.reduce((a, r) => a + r.amount, 0) / 1e6 });
+  const all = sum(out);
+  const top = out.reduce<(typeof out)[number] | null>((a, r) => (!a || r.amount > a.amount ? r : a), null);
+  return {
+    ...all,
+    returning: out.filter((r) => r.days > 1).length,
+    largestShare: top && all.volumeUsd ? top.amount / 1e6 / all.volumeUsd : 0,
+    withoutLargest: sum(out.filter((r) => r !== top)),
+  };
+}

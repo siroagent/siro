@@ -8,7 +8,7 @@ import { stockList } from "./markets";
 import { cdpEnabled, cdpFetch } from "./cdp";
 import { solanaCall, SOLANA_READS } from "./solana";
 import { allRequirements } from "./x402";
-import { confirmPending } from "./proof";
+import { confirmPending, outsideTeam } from "./proof";
 import { marketHealth } from "./onchain";
 import { TOKENS } from "../shared/swap";
 import { mcp, serverCard } from "./mcp";
@@ -45,6 +45,7 @@ api.get("/health", async (c) => {
 
 const LEDGER_MAX = 500;
 
+
 /** Live numbers for the landing page. Nothing here is estimated. */
 api.get("/stats", async (c) => {
   const row = await c.env.DB.prepare(
@@ -52,6 +53,9 @@ api.get("/stats", async (c) => {
   ).first<{ calls: number; volume: number; payers: number }>();
   const last = await c.env.DB.prepare("SELECT resource, network, at FROM settlements ORDER BY at DESC LIMIT 1").first<{ resource: string; network: string; at: number }>();
   const shown = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM proofs").first<{ n: number }>();
+  const perPayer = await c.env.DB.prepare(
+    "SELECT lower(payer) AS payer, COUNT(*) AS calls, SUM(amount) AS amount, COUNT(DISTINCT date(at, 'unixepoch')) AS days FROM settlements WHERE pending = 0 GROUP BY lower(payer)",
+  ).all<{ payer: string; calls: number; amount: number; days: number }>();
   c.header("Cache-Control", "public, max-age=30");
   return c.json({
     resources: RESOURCES.length,
@@ -59,6 +63,7 @@ api.get("/stats", async (c) => {
     paidCalls: row?.calls ?? 0,
     volumeUsd: (row?.volume ?? 0) / 1e6,
     payers: row?.payers ?? 0,
+    outside: outsideTeam(perPayer.results),
     last: last ?? null,
     // Where to check these numbers: every row with its transaction, and paid results shown in full.
     ledger: `/api/ledger?limit=${LEDGER_MAX}`,

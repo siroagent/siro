@@ -76,6 +76,17 @@
 .act__sum.is-state {
   color: var(--on-display-2);
 }
+/* The outside-the-team line: one step quieter than the total above it. */
+.act__out {
+  margin-top: 16px;
+  max-width: 34em;
+  font-size: 17px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.act__out:empty {
+  display: none;
+}
 .act__note {
   margin-top: 14px;
   color: var(--on-display-2);

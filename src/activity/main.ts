@@ -8,7 +8,8 @@ import { size } from "./proofs";
 
 mountShell("activity");
 
-type Stats = { resources: number; networks: number; paidCalls: number; volumeUsd: number; payers: number };
+type Totals = { payers: number; paidCalls: number; volumeUsd: number };
+type Stats = { resources: number; networks: number; paidCalls: number; volumeUsd: number; payers: number; outside?: Totals & { returning: number; largestShare: number; withoutLargest: Totals } };
 type Day = { day: string; calls: number; usd: number; payers: number };
 type LedgerRow = { id: number; resource: string; network: string; payer: string; usd: number; tx: string; ms: number | null; at: number; resultSha?: string | null; resultBytes?: number | null; resultKind?: string | null; shown?: number };
 /** What a call returned: sha256 of the JSON, its size and kind, and whether the full result is on this page. */
@@ -35,6 +36,7 @@ const srcEl = $("act-src");
 const readEl = $<HTMLTimeElement>("act-read");
 const sumEl = $("act-sum");
 const sumNote = $("act-sum-note");
+const outEl = $("act-out");
 const daysEl = $("act-days");
 const bars = $("act-bars");
 const fromEl = $("act-from");
@@ -256,6 +258,7 @@ function paintSum() {
     // The foot already says the page reads again every 20 s.
     sumEl.textContent = view.statsFailed ? "The totals did not load." : "Reading the totals";
     sumNote.textContent = "";
+    outEl.textContent = "";
     return;
   }
   // A number stays on the line of the word it counts (the non-breaking space).
@@ -267,6 +270,11 @@ function paintSum() {
     const paid = `<span class="live-num">${dollars(Number(s.volumeUsd))}</span> from ${n(s.payers, "wallet", "wallets")}`;
     sumEl.innerHTML = `${n(s.paidCalls, "paid call", "paid calls")} settled so far, ${paid}, ${nets}.`;
   }
+  const o = s.outside;
+  // Beside the full total, never instead of it: the team's own wallets taken out, then the largest outside wallet too.
+  outEl.innerHTML = o?.paidCalls
+    ? `Outside the team: ${n(o.paidCalls, "paid call", "paid calls")} from ${n(o.payers, "wallet", "wallets")}, <span class="live-num">${dollars(o.volumeUsd)}</span>. ${n(o.returning, "wallet", "wallets")} paid again on another day. The largest one is ${Math.round(o.largestShare * 100)}% of that volume; without it, ${n(o.withoutLargest.paidCalls, "call", "calls")} from ${n(o.withoutLargest.payers, "wallet", "wallets")}, <span class="live-num">${dollars(o.withoutLargest.volumeUsd)}</span>.`
+    : "";
   sumNote.innerHTML = `From <span class="mono">/api/stats</span>, read ${clock(view.statsAt)} UTC.${view.statsFailed ? " The latest read failed, so this is the last one that came back." : ""}`;
 }
 

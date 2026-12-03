@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { PROOF_PAYERS, mediaKeyOf, resultReceipt } from "../worker/proof";
+import { PROOF_PAYERS, mediaKeyOf, outsideTeam, resultReceipt } from "../worker/proof";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -46,5 +46,24 @@ describe("mediaKeyOf", () => {
 describe("proof payers", () => {
   it("are stored lowercase, so the lookup matches any checksum casing", () => {
     for (const p of PROOF_PAYERS) expect(p).toBe(p.toLowerCase());
+  });
+});
+
+describe("outsideTeam", () => {
+  const team = [...PROOF_PAYERS];
+  it("drops team wallets, counts returning payers and takes the largest wallet out", () => {
+    const o = outsideTeam([
+      { payer: team[0].toUpperCase(), calls: 90, amount: 8_000_000, days: 5 },
+      { payer: "0xaaa", calls: 50, amount: 7_000_000, days: 2 },
+      { payer: "0xbbb", calls: 30, amount: 3_000_000, days: 1 },
+      { payer: "0xccc", calls: 4, amount: 1_000_000, days: 3 },
+    ]);
+    expect(o).toMatchObject({ payers: 3, paidCalls: 84, volumeUsd: 11, returning: 2 });
+    expect(o.largestShare).toBeCloseTo(7 / 11);
+    expect(o.withoutLargest).toEqual({ payers: 2, paidCalls: 34, volumeUsd: 4 });
+  });
+  it("is all zeros with no outside payer", () => {
+    const o = outsideTeam([{ payer: team[1], calls: 3, amount: 31_000, days: 1 }]);
+    expect(o).toMatchObject({ payers: 0, paidCalls: 0, returning: 0, largestShare: 0 });
   });
 });
