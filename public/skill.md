@@ -51,7 +51,7 @@ Installed as a skill only (`npx skills add siroagent/siro`, or read from https:/
 
 In every case `SIRO_PASSWORD` comes from the environment the client starts in. Never write the password itself into a config file.
 
-Without any server, `npx -y --package=https://siroagent.com/cli/siroagent-0.1.4.tgz siro resources <words>` still lists tools and prices, with no wallet.
+Without any server, `npx -y --package=https://siroagent.com/cli/siroagent-0.1.5.tgz siro resources <words>` still lists tools and prices, with no wallet.
 
 ## $SIRO holders
 
