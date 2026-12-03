@@ -4,7 +4,7 @@ Dates are UTC.
 
 ## 2026-12-03
 
-- CLI and local MCP: a payment refused by a cap now names the command that allows it, such as `siro limits --per-payment 0.25`. Caps are still raised only by the wallet owner.
+- CLI 0.1.4 and local MCP: a payment refused by a cap now names the command that allows it, such as `siro limits --per-payment 0.25`. Caps are still raised only by the wallet owner.
 
 ## 2026-12-02
 
