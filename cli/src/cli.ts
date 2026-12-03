@@ -21,7 +21,7 @@ Wallet
   siro export-key [--solana]        print the private key, or the Solana key for Phantom/Solflare
 
 Pay
-  siro resources [words]            Siro's pay-per-call catalog
+  siro resources [words] [--json]   Siro's pay-per-call catalog
   siro call <id> [field=value ...]  run a resource and pay its price  (--json '{...}' for complex input; --no-free always pays)
   siro holder                       $SIRO held by this wallet: holder discount and free data runs left today
   siro discover <words>             search third-party x402 services
@@ -44,7 +44,7 @@ function parse(argv: string[]): Args {
     if (a.startsWith("--")) {
       const [k, v] = a.slice(2).split("=", 2);
       if (v !== undefined) out.flags[k] = v;
-      else if (argv[i + 1] && !argv[i + 1].startsWith("--") && !["yes", "post", "import", "no-free"].includes(k)) out.flags[k] = argv[++i];
+      else if (argv[i + 1] && !argv[i + 1].startsWith("--") && !(k === "json" && out._[0] === "resources") && !["yes", "post", "import", "no-free"].includes(k)) out.flags[k] = argv[++i];
       else out.flags[k] = true;
     } else out._.push(a);
   }
@@ -206,7 +206,11 @@ async function main() {
     case "resources": {
       const q = a._.join(" ").toLowerCase();
       const r = await fetch(`${process.env.SIRO_URL ?? "https://siroagent.com"}/v1/resources`).then((x) => x.json() as any);
-      for (const x of (r.data ?? []).filter((x: any) => !q || `${x.id} ${x.name} ${x.summary} ${x.category}`.toLowerCase().includes(q))) console.log(`${x.id.padEnd(22)} $${String(x.price).padEnd(7)} ${x.summary}`);
+      const matches = (r.data ?? []).filter((x: any) => !q || `${x.id} ${x.name} ${x.summary} ${x.category}`.toLowerCase().includes(q));
+      if (a.flags.json === true) {
+        return console.log(JSON.stringify(matches.map(({ id, name, category, price, summary }: any) => ({ id, name, category, price, summary }))));
+      }
+      for (const x of matches) console.log(`${x.id.padEnd(22)} $${String(x.price).padEnd(7)} ${x.summary}`);
       return;
     }
 
