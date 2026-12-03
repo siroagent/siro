@@ -45,6 +45,7 @@ describe("caps", () => {
     const err = await wallet([], { perPayment: 0.1 }).call("claude-haiku-4-5", { prompt: "hi" }).catch((e) => e);
     expect(err).toBeInstanceOf(SiroError);
     expect(err.code).toBe("over_payment_cap");
+    expect(err.message).toContain("siro limits --per-payment 0.2");
     expect(calls.filter((c) => c.url.includes("/v1/")).every((c) => !c.headers.has("payment-signature"))).toBe(true);
   });
 
@@ -65,6 +66,7 @@ describe("caps", () => {
     entries.push({ at: Date.now(), kind: "resource", what: "a", usd: 0.98, network: "robinhood", tx: "0x1", payer: s.address });
     const err = await s.call("claude-haiku-4-5", { prompt: "hi" }).catch((e) => e);
     expect(err.code).toBe("over_daily_cap");
+    expect(err.message).toContain("siro limits --per-day 2");
   });
 });
 

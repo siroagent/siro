@@ -109,8 +109,15 @@ export class Siro {
     if (a.kind === "swap") {
       if (a.usd > this.limits.perSwap) throw new SiroError("over_swap_cap", `$${a.usd.toFixed(2)} is above the per-swap cap of $${this.limits.perSwap}.`);
     } else {
-      if (a.usd > this.limits.perPayment) throw new SiroError("over_payment_cap", `$${a.usd} is above the per-payment cap of $${this.limits.perPayment}.`);
-      if (this.spentToday() + a.usd > this.limits.perDay + 1e-9) throw new SiroError("over_daily_cap", `This would pass the daily cap of $${this.limits.perDay} ($${this.spentToday().toFixed(4)} spent today).`);
+      // Each refusal names the command that allows it. Caps are only ever raised by the wallet owner.
+      if (a.usd > this.limits.perPayment) {
+        const day = a.usd > this.limits.perDay ? ` --per-day ${a.usd}` : "";
+        throw new SiroError("over_payment_cap", `$${a.usd} is above the per-payment cap of $${this.limits.perPayment}. To allow it, the wallet owner can run: siro limits --per-payment ${a.usd}${day}`);
+      }
+      if (this.spentToday() + a.usd > this.limits.perDay + 1e-9) {
+        const need = Math.ceil(this.spentToday() + a.usd);
+        throw new SiroError("over_daily_cap", `This would pass the daily cap of $${this.limits.perDay} ($${this.spentToday().toFixed(4)} spent today). To allow it, the wallet owner can run: siro limits --per-day ${need}`);
+      }
     }
     if (this.approveFn && !(await this.approveFn(a))) throw new SiroError("declined", "Declined.");
   }

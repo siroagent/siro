@@ -2,6 +2,10 @@
 
 Dates are UTC.
 
+## 2026-12-03
+
+- CLI and local MCP: a payment refused by a cap now names the command that allows it, such as `siro limits --per-payment 0.25`. Caps are still raised only by the wallet owner.
+
 ## 2026-12-02
 
 - Guide at `/guides/memoria`: give a Siro agent a Memoria memory, so it checks what it already paid for before it pays again. The Memoria side was reviewed by the Memoria team; linked from the MCP section of Docs.
