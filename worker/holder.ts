@@ -1,4 +1,6 @@
 // $SIRO balances and holder passes. Balances are read from Robinhood Chain and kept for 60 s in the edge cache.
+// A tier counts the smaller of today's balance and the balance 24 hours ago, so a bag passed from wallet to
+// wallet does not open a fresh discount or free runs in each one.
 import { Hono } from "hono";
 import { erc20Abi, formatUnits, getAddress, isAddress, type Address, type Hex } from "viem";
 import { FREE_TOOLS, PASS_MAX_SECONDS, SIRO_DECIMALS, TIERS, passMessage, tierFor, type Tier } from "../shared/holder";
@@ -7,22 +9,55 @@ import { client } from "./onchain";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-/** Whole $SIRO held by `addr`, or 0 when there is no token or the chain cannot be read. */
-export async function siroBalance(env: Env, addr: Address): Promise<number> {
+export const HOLD_SECONDS = 86_400;
+
+/** Whole $SIRO held by `addr` now, or at `block` when given; 0 when there is no token or the chain cannot be read. */
+export async function siroBalance(env: Env, addr: Address, block?: bigint): Promise<number> {
   if (!TOKEN) return 0;
-  const key = new Request(`https://siro.internal/siro-balance/${addr.toLowerCase()}`);
+  const key = new Request(`https://siro.internal/siro-balance/${addr.toLowerCase()}${block === undefined ? "" : `/${block}`}`);
   const cache = caches.default;
   const hit = await cache.match(key);
   if (hit) return Number(await hit.text());
   try {
-    const raw = await client(env, "robinhood").readContract({ address: TOKEN.ca as Address, abi: erc20Abi, functionName: "balanceOf", args: [addr] });
+    const raw = await client(env, "robinhood").readContract({ address: TOKEN.ca as Address, abi: erc20Abi, functionName: "balanceOf", args: [addr], ...(block === undefined ? {} : { blockNumber: block }) });
     const n = Number(formatUnits(raw, SIRO_DECIMALS));
-    await cache.put(key, new Response(String(n), { headers: { "cache-control": "max-age=60" } }));
+    await cache.put(key, new Response(String(n), { headers: { "cache-control": block === undefined ? "max-age=60" : "max-age=600" } }));
     return n;
   } catch (e) {
-    console.error(JSON.stringify({ event: "siro_balance_failed", err: String(e).slice(0, 200) }));
+    console.error(JSON.stringify({ event: "siro_balance_failed", block: block?.toString(), err: String(e).slice(0, 200) }));
     return 0;
   }
+}
+
+/** The Robinhood Chain block from about HOLD_SECONDS ago, estimated from the recent block rate; kept 10 minutes. */
+export async function blockHoldAgo(env: Env): Promise<bigint | null> {
+  const key = new Request("https://siro.internal/block-hold-ago");
+  const cache = caches.default;
+  const hit = await cache.match(key);
+  if (hit) return BigInt(await hit.text());
+  try {
+    const rpc = client(env, "robinhood");
+    const latest = await rpc.getBlock();
+    const span = 100_000n;
+    const earlier = await rpc.getBlock({ blockNumber: latest.number - span });
+    const secPerBlock = Number(latest.timestamp - earlier.timestamp) / Number(span);
+    if (!(secPerBlock > 0)) return null;
+    const back = BigInt(Math.ceil(HOLD_SECONDS / secPerBlock));
+    const n = latest.number > back ? latest.number - back : 0n;
+    await cache.put(key, new Response(n.toString(), { headers: { "cache-control": "max-age=600" } }));
+    return n;
+  } catch (e) {
+    console.error(JSON.stringify({ event: "block_hold_ago_failed", err: String(e).slice(0, 200) }));
+    return null;
+  }
+}
+
+/** $SIRO that counts for a tier: the smaller of the balance now and 24 hours ago. 0 when the past cannot be read. */
+export async function heldSiro(env: Env, addr: Address): Promise<{ now: number; held: number }> {
+  const [now, past] = await Promise.all([siroBalance(env, addr), blockHoldAgo(env)]);
+  if (past === null) return { now, held: 0 };
+  const then = await siroBalance(env, addr, past);
+  return { now, held: Math.min(now, then) };
 }
 
 /** The tier the `x-siro-holder` header claims, checked on-chain. Null when absent, malformed or below 1M. */
@@ -30,7 +65,7 @@ export async function holderTier(env: Env, header: string | undefined): Promise<
   const v = header?.trim();
   if (!v || !isAddress(v, { strict: false })) return null;
   const address = getAddress(v);
-  const siro = await siroBalance(env, address);
+  const { held: siro } = await heldSiro(env, address);
   const tier = tierFor(siro);
   return tier ? { address, siro, tier } : null;
 }
@@ -50,9 +85,16 @@ export async function readPass(env: Env, header: string): Promise<Pass> {
     .verifyMessage({ address, message: passMessage(address, expires), signature: sig as Hex })
     .catch(() => false);
   if (!ok) throw new Error("The holder pass signature does not match the address.");
-  const siro = await siroBalance(env, address);
+  const { now: balance, held: siro } = await heldSiro(env, address);
   const tier = tierFor(siro);
-  if (!tier) throw new Error(`Free calls need at least ${TIERS[TIERS.length - 1].min.toLocaleString("en-US")} $SIRO in this wallet; it holds ${Math.floor(siro).toLocaleString("en-US")}.`);
+  if (!tier) {
+    const min = TIERS[TIERS.length - 1].min.toLocaleString("en-US");
+    throw new Error(
+      tierFor(balance)
+        ? `Free calls need at least ${min} $SIRO held in this wallet for 24 hours; it holds ${Math.floor(balance).toLocaleString("en-US")} now, ${Math.floor(siro).toLocaleString("en-US")} of it for 24 hours.`
+        : `Free calls need at least ${min} $SIRO in this wallet; it holds ${Math.floor(balance).toLocaleString("en-US")}.`,
+    );
+  }
   return { address, siro, tier };
 }
 
@@ -80,8 +122,8 @@ holder.get("/holder/:address", async (c) => {
   const a = c.req.param("address");
   if (!isAddress(a, { strict: false })) return c.json({ error: "invalid_address", message: "Use a 0x address." }, 400);
   const address = getAddress(a);
-  const siro = await siroBalance(c.env, address);
-  const tier = tierFor(siro);
+  const { now: siro, held } = await heldSiro(c.env, address);
+  const tier = tierFor(held);
   const used = tier ? await freeUsed(c.env, address) : 0;
   c.header("Cache-Control", "public, max-age=30");
   c.header("Access-Control-Allow-Origin", "*");
@@ -89,6 +131,7 @@ holder.get("/holder/:address", async (c) => {
     address,
     token: TOKEN?.ca ?? null,
     siro,
+    held24h: held,
     tier: tier ? { name: tier.name, discountPct: tier.discountPct, freePerDay: tier.freePerDay } : null,
     freeLeftToday: tier ? Math.max(0, tier.freePerDay - used) : 0,
     freeTools: FREE_TOOLS,

@@ -57,6 +57,8 @@ const describe = (env: Env, origin: string, networks: string[]) => (r: (typeof R
   currency: "USD",
   summary: r.summary,
   provider: r.provider,
+  // Where the work runs: the maker above made the model, this host runs it. "Siro" means Siro's own chain or market reads.
+  host: r.via === "replicate" ? "Replicate" : r.provider === "Workers AI" ? "Cloudflare Workers AI" : "Siro",
   method: "POST",
   url: `${origin}/v1/${r.id}`,
   x402Version: 2,
@@ -259,7 +261,7 @@ v1.post("/:id", async (c) => {
   const payer = settled.ok ? settled.payer : verified.payer;
 
   const rr = await resultReceipt(result);
-  await c.env.DB.batch(settlementStatements(c.env.DB, { resource: r.id, network: req.network, payer, amount: Number(amount), tx, ms }, rr))
+  await c.env.DB.batch(settlementStatements(c.env.DB, { resource: r.id, network: req.network, payer, amount: Number(amount), tx, ms, pending }, rr))
     .catch((e) => console.error(JSON.stringify({ event: "settlement_log_failed", err: String(e) })));
 
   paymentResponseHeader(c, { tx, payer }, req.network);

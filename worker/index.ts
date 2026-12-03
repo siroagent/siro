@@ -8,6 +8,7 @@ import { stockList } from "./markets";
 import { cdpEnabled, cdpFetch } from "./cdp";
 import { solanaCall, SOLANA_READS } from "./solana";
 import { allRequirements } from "./x402";
+import { confirmPending } from "./proof";
 import { marketHealth } from "./onchain";
 import { TOKENS } from "../shared/swap";
 import { mcp, serverCard } from "./mcp";
@@ -47,7 +48,7 @@ const LEDGER_MAX = 500;
 /** Live numbers for the landing page. Nothing here is estimated. */
 api.get("/stats", async (c) => {
   const row = await c.env.DB.prepare(
-    "SELECT COUNT(*) AS calls, COALESCE(SUM(amount), 0) AS volume, COUNT(DISTINCT payer) AS payers FROM settlements",
+    "SELECT COUNT(*) AS calls, COALESCE(SUM(amount), 0) AS volume, COUNT(DISTINCT payer) AS payers FROM settlements WHERE pending = 0",
   ).first<{ calls: number; volume: number; payers: number }>();
   const last = await c.env.DB.prepare("SELECT resource, network, at FROM settlements ORDER BY at DESC LIMIT 1").first<{ resource: string; network: string; at: number }>();
   const shown = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM proofs").first<{ n: number }>();
@@ -71,22 +72,27 @@ api.get("/ledger", async (c) => {
   const before = Number(c.req.query("before")) || Math.floor(Date.now() / 1000) + 1;
   const limit = Math.min(LEDGER_MAX, Math.max(1, Math.floor(Number(c.req.query("limit")) || 50)));
   const rows = await c.env.DB.prepare(
-    "SELECT s.id, s.resource, s.network, s.payer, s.amount, s.tx, s.ms, s.at, s.result_sha AS resultSha, s.result_bytes AS resultBytes, s.result_kind AS resultKind, s.forgotten_at AS forgottenAt, p.tx IS NOT NULL AS shown FROM settlements s LEFT JOIN proofs p ON p.tx = s.tx WHERE s.at < ?1 ORDER BY s.at DESC, s.id DESC LIMIT ?2",
+    "SELECT s.id, s.resource, s.network, s.payer, s.amount, s.tx, s.ms, s.at, s.pending, s.result_sha AS resultSha, s.result_bytes AS resultBytes, s.result_kind AS resultKind, s.forgotten_at AS forgottenAt, p.tx IS NOT NULL AS shown FROM settlements s LEFT JOIN proofs p ON p.tx = s.tx WHERE s.at < ?1 ORDER BY s.at DESC, s.id DESC LIMIT ?2",
   )
     .bind(before, limit)
-    .all<{ id: number; resource: string; network: string; payer: string; amount: number; tx: string; ms: number | null; at: number; resultSha: string | null; resultBytes: number | null; resultKind: string | null; forgottenAt: number | null; shown: number }>();
+    .all<{ id: number; resource: string; network: string; payer: string; amount: number; tx: string; ms: number | null; at: number; pending: number; resultSha: string | null; resultBytes: number | null; resultKind: string | null; forgottenAt: number | null; shown: number }>();
   const days = await c.env.DB.prepare(
-    "SELECT date(at, 'unixepoch') AS day, COUNT(*) AS calls, SUM(amount) AS amount, COUNT(DISTINCT payer) AS payers FROM settlements WHERE at > ? GROUP BY day ORDER BY day DESC",
+    "SELECT date(at, 'unixepoch') AS day, COUNT(*) AS calls, SUM(amount) AS amount, COUNT(DISTINCT payer) AS payers FROM settlements WHERE at > ? AND pending = 0 GROUP BY day ORDER BY day DESC",
   )
     .bind(Math.floor(Date.now() / 1000) - 30 * 86400)
     .all<{ day: string; calls: number; amount: number; payers: number }>();
-  const all = await c.env.DB.prepare("SELECT COUNT(*) AS calls, COALESCE(SUM(amount), 0) AS volume, COUNT(DISTINCT payer) AS payers FROM settlements").first<{ calls: number; volume: number; payers: number }>();
+  const all = await c.env.DB.prepare(
+    "SELECT COUNT(*) AS calls, COALESCE(SUM(amount), 0) AS volume, COUNT(DISTINCT payer) AS payers, (SELECT COUNT(*) FROM settlements WHERE pending = 1) AS pending FROM settlements WHERE pending = 0",
+  ).first<{ calls: number; volume: number; payers: number; pending: number }>();
+  c.executionCtx.waitUntil(confirmPending(c.env));
   c.header("Cache-Control", "public, max-age=20");
   return c.json({
     // The whole table, so a page of rows can be checked against /api/stats. ?limit= up to 500 rows a page, ?before= for older ones.
-    totals: { paidCalls: all?.calls ?? 0, volumeUsd: (all?.volume ?? 0) / 1e6, payers: all?.payers ?? 0 },
-    rows: rows.results.map(({ resultSha, resultBytes, resultKind, forgottenAt, shown, ...r }) => ({
+    // Totals count confirmed transfers only; a broadcast that is not confirmed yet is listed with status "pending".
+    totals: { paidCalls: all?.calls ?? 0, volumeUsd: (all?.volume ?? 0) / 1e6, payers: all?.payers ?? 0, pending: all?.pending ?? 0 },
+    rows: rows.results.map(({ resultSha, resultBytes, resultKind, forgottenAt, shown, pending, ...r }) => ({
       ...r,
+      status: pending === 1 ? "pending" : pending === 2 ? "reverted" : "confirmed",
       usd: r.amount / 1e6,
       resultSha,
       resultBytes,

@@ -1,6 +1,9 @@
 // Result receipts. Every settled call records sha256(JSON.stringify(result)), its byte size and its kind,
 // and the same hash goes back to the payer in the receipt. Calls paid by the Siro team's own wallets also
 // keep the full result, so /activity can show what a paid call returns without exposing anyone else's.
+import type { Hex } from "viem";
+import type { NetworkKey } from "../shared/catalog";
+import { client } from "./onchain";
 
 /** Wallets the Siro team pays from. Their calls are tests and demos, so their results are public. */
 export const PROOF_PAYERS = new Set(["0x77875ca3e5077493d8b2d4f273d7d4a740da70ad", "0xa6f3f0702ccc817436983e78250df00b28d4ba17"]);
@@ -29,15 +32,33 @@ export async function resultReceipt(result: unknown): Promise<ResultReceipt> {
 }
 
 /** The settlement insert with the receipt columns, plus the full result when a team wallet paid. */
-export function settlementStatements(db: D1Database, s: { resource: string; network: string; payer: string; amount: number; tx: string; ms: number }, rr: ResultReceipt) {
+export function settlementStatements(db: D1Database, s: { resource: string; network: string; payer: string; amount: number; tx: string; ms: number; pending?: boolean }, rr: ResultReceipt) {
   const out = [
     db
-      .prepare("INSERT INTO settlements (resource, network, payer, amount, tx, ms, at, result_sha, result_bytes, result_kind, media_key) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)")
-      .bind(s.resource, s.network, s.payer, s.amount, s.tx, s.ms, Math.floor(Date.now() / 1000), rr.sha, rr.bytes, rr.kind, rr.mediaKey),
+      .prepare("INSERT INTO settlements (resource, network, payer, amount, tx, ms, at, result_sha, result_bytes, result_kind, media_key, pending) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)")
+      .bind(s.resource, s.network, s.payer, s.amount, s.tx, s.ms, Math.floor(Date.now() / 1000), rr.sha, rr.bytes, rr.kind, rr.mediaKey, s.pending ? 1 : 0),
   ];
   if (PROOF_PAYERS.has(s.payer.toLowerCase())) {
     const cut = rr.json.length > MAX_PROOF_BYTES;
     out.push(db.prepare("INSERT INTO proofs (tx, result, cut) VALUES (?1, ?2, ?3) ON CONFLICT (tx) DO NOTHING").bind(s.tx, cut ? rr.json.slice(0, MAX_PROOF_BYTES) : rr.json, cut ? 1 : 0));
   }
   return out;
+}
+
+const RECEIPT_NETS: Record<string, NetworkKey> = { "eip155:4663": "robinhood", "eip155:8453": "base" };
+
+/** Looks up a few pending settlements on-chain: a mined transfer becomes confirmed, a reverted one stays out of totals. */
+export async function confirmPending(env: Env, max = 10) {
+  try {
+    const rows = await env.DB.prepare("SELECT id, network, tx FROM settlements WHERE pending = 1 ORDER BY at LIMIT ?1").bind(max).all<{ id: number; network: string; tx: string }>();
+    for (const r of rows.results) {
+      const net = RECEIPT_NETS[r.network];
+      if (!net) continue;
+      const receipt = await client(env, net).getTransactionReceipt({ hash: r.tx as Hex }).catch(() => null);
+      if (!receipt) continue;
+      await env.DB.prepare("UPDATE settlements SET pending = ?1 WHERE id = ?2").bind(receipt.status === "success" ? 0 : 2, r.id).run();
+    }
+  } catch (e) {
+    console.error(JSON.stringify({ event: "confirm_pending_failed", err: String(e).slice(0, 200) }));
+  }
 }
