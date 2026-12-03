@@ -22,17 +22,17 @@
     "@noble/curves": "^1.9.7",
     "@noble/hashes": "^1.8.0",
     "@scure/base": "^1.2.6",
-    "hono": "^4.13.21",
-    "viem": "^2.58.4"
+    "hono": "^4.13.23",
+    "viem": "^2.58.8"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.70.2",
-    "@cloudflare/workers-types": "^5.20261123.1",
+    "@cloudflare/workers-types": "^5.20261129.1",
     "@vitest/coverage-v8": "^4.1.12",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
     "vitest": "^4.1.12",
-    "wrangler": "^4.168.0"
+    "wrangler": "^4.169.1"
   },
   "allowScripts": {
     "workerd@1.20261123.1": true,
