@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // The `siro` command. Run `siro help` for the list.
 import { createInterface } from "node:readline/promises";
-import { Writable } from "node:stream";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { PAY_NETWORKS, payNetworkOf } from "../../shared/catalog";
 import { NETS, SiroError, isNet, type Approval, type Net } from "./core.js";
@@ -51,17 +50,40 @@ function parse(argv: string[]): Args {
   return out;
 }
 
-/** One line from the terminal. A hidden answer (password or key) goes to a stream that drops it, so it never shows. */
+/** One line from the terminal. A hidden answer (password or key) is read key by key in raw mode and never echoed. */
 async function ask(question: string, hidden = false): Promise<string> {
-  process.stdout.write(question);
-  const quiet = new Writable({ write: (_chunk, _enc, done) => done() });
-  const rl = createInterface({ input: process.stdin, output: hidden ? quiet : process.stdout, terminal: true });
-  try {
-    return await rl.question("");
-  } finally {
-    rl.close();
-    if (hidden) process.stdout.write("\n");
+  const stdin = process.stdin;
+  if (!hidden || !stdin.isTTY) {
+    const rl = createInterface({ input: stdin, output: process.stdout, terminal: !!stdin.isTTY });
+    try {
+      return await rl.question(question);
+    } finally {
+      rl.close();
+    }
   }
+  process.stdout.write(question);
+  return new Promise((resolve) => {
+    let answer = "";
+    const done = (exit?: boolean) => {
+      stdin.off("data", onData);
+      stdin.setRawMode(false);
+      stdin.pause();
+      process.stdout.write("\n");
+      if (exit) process.exit(130);
+      resolve(answer);
+    };
+    const onData = (chunk: Buffer) => {
+      for (const ch of chunk.toString("utf8")) {
+        if (ch === "\r" || ch === "\n") return done();
+        if (ch === "\u0003") return done(true); // Ctrl-C
+        if (ch === "\u007f" || ch === "\b") answer = answer.slice(0, -1);
+        else if (ch >= " ") answer += ch;
+      }
+    };
+    stdin.setRawMode(true);
+    stdin.resume();
+    stdin.on("data", onData);
+  });
 }
 
 async function password(): Promise<string> {
