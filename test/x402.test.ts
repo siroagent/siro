@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CHAIN_KEYS, X402Error, choose, readQuote } from "../shared/x402client";
-import { pickRequirements, requirements, termsMatch, CHAINS, type PaymentPayload } from "../worker/x402";
+import { pickRequirements, requirements, termsMatch, CHAINS, payeeOf, PAYEE_ADDRESS, type PaymentPayload } from "../worker/x402";
 
 const TREASURY = "0x1111111111111111111111111111111111111111";
 const env = { TREASURY, SOLANA_TREASURY: "" } as unknown as Env;
@@ -110,5 +110,16 @@ describe("PayAI failover", () => {
     expect(payaiFallback("settle", 599, "evm")).toBe(true);
     expect(payaiFallback("settle", 502, "evm")).toBe(false);
     expect(payaiFallback("settle", 599, "svm")).toBe(false);
+  });
+});
+
+describe("payee name", () => {
+  const evm = (payTo: string, network = "eip155:4663") => ({ scheme: "exact", network, asset: "0x1", amount: "1000", payTo, maxTimeoutSeconds: 60, extra: {} }) as any;
+  it("names the treasury when every EVM option pays it", () => {
+    expect(payeeOf([evm(PAYEE_ADDRESS.toLowerCase()), evm(PAYEE_ADDRESS, "eip155:8453")])?.name).toBe("siro.hoodfi.eth");
+  });
+  it("stays out of quotes that pay someone else", () => {
+    expect(payeeOf([evm("0x0000000000000000000000000000000000000001")])).toBeNull();
+    expect(payeeOf([evm(PAYEE_ADDRESS), evm("0x0000000000000000000000000000000000000001", "eip155:8453")])).toBeNull();
   });
 });

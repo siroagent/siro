@@ -160,12 +160,25 @@ export const resourceInfo = (c: Context<any>, description: string) => ({
 });
 
 /** 402 with the quote in the body and, base64-encoded, in PAYMENT-REQUIRED. */
+/** Siro's treasury carries this ENS name (HoodFi, resolves through the ENS universal resolver on Ethereum mainnet). */
+export const PAYEE_NAME = "siro.hoodfi.eth";
+export const PAYEE_ADDRESS = "0xb2291782DF6E6eF830aC5fBF203e7f81180F89b9";
+
+/** A readable name for the payTo, added only when every EVM option in the quote pays Siro's own treasury. */
+export function payeeOf(reqs: Requirements[]): { name: string; address: string; resolves: string } | null {
+  const evm = reqs.filter((r) => r.network.startsWith("eip155:"));
+  if (!evm.length || !evm.every((r) => r.payTo.toLowerCase() === PAYEE_ADDRESS.toLowerCase())) return null;
+  return { name: PAYEE_NAME, address: PAYEE_ADDRESS, resolves: "ENS universal resolver on Ethereum mainnet; the same address on every EVM network in accepts" };
+}
+
 export function paymentRequired(c: Context<any>, reqs: Requirements[], description: string, extra: Record<string, unknown> = {}) {
+  const payee = payeeOf(reqs);
   const body = {
     x402Version: 2,
     error: "payment_required",
     resource: resourceInfo(c, description),
     accepts: reqs,
+    ...(payee ? { payee } : {}),
     ...extra,
   };
   c.header("PAYMENT-REQUIRED", b64(body));
