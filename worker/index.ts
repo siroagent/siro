@@ -1,4 +1,5 @@
 import { Hono, type Context } from "hono";
+import { FAILURES_MAX, listFailures } from "./failures";
 import { holder } from "./holder";
 import { secureHeaders } from "hono/secure-headers";
 import { RESOURCES, byId } from "../shared/catalog";
@@ -70,6 +71,22 @@ api.get("/stats", async (c) => {
     ledger: `/api/ledger?limit=${LEDGER_MAX}`,
     resultsShown: shown?.n ?? 0,
     proofs: "/api/proofs",
+    failures: "/api/failures",
+  });
+});
+
+/**
+ * Paid calls that failed after the payment was signed: none of them was charged, and each row names the on-chain
+ * check that proves it. ?limit= up to 200 rows a page, ?before= (unix seconds) for older ones.
+ */
+api.get("/failures", async (c) => {
+  const before = Number(c.req.query("before")) || Math.floor(Date.now() / 1000) + 1;
+  const limit = Math.min(FAILURES_MAX, Math.max(1, Math.floor(Number(c.req.query("limit")) || 50)));
+  c.header("Cache-Control", "public, max-age=20");
+  return c.json({
+    about: "Paid calls that failed after the payment was signed and verified. None settled and every nonce was released. kind: error (the tool returned an error), crash (an unexpected failure), settle (the transfer failed after the tool ran), test (a fail test the payer asked for with x-siro-fail-test). Check any row: authorizationState(payer, nonce) on the token returns false.",
+    since: "2026-12-04",
+    ...(await listFailures(c.env, before, limit)),
   });
 });
 

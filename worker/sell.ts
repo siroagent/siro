@@ -13,6 +13,7 @@ import { CATEGORIES, toUnits, type Category, type Field, type Resource } from ".
 import { bazaarExtension, exampleBody } from "./bazaar";
 import type { Service } from "./discover";
 import { Fail } from "./fail";
+import { failed } from "./failures";
 import { overLimit } from "./ratelimit";
 import { clientIp, hashIp } from "./request";
 import { resultReceipt, settlementStatements } from "./proof";
@@ -21,7 +22,6 @@ import {
   allRequirements,
   chainFor,
   lockNonce,
-  notChargedProof,
   paymentError,
   paymentRequired,
   paymentResponseHeader,
@@ -428,7 +428,7 @@ export async function callListing(c: Context<{ Bindings: Env }>) {
     await releaseNonce(c.env.DB, payment);
     return c.json({
       error: { code: "test_failure", message: "Failed on purpose (x-siro-fail-test). Your payment was verified, then the tool was not run and nothing was settled. You were not charged." },
-      notCharged: notChargedProof(payment, req),
+      notCharged: await failed(c.env, { resource: r.id, kind: "test", code: "test_failure", payment, req, payer: verified.payer }),
     }, 502);
   }
 
@@ -441,8 +441,9 @@ export async function callListing(c: Context<{ Bindings: Env }>) {
     const fails = row.fails + 1;
     await c.env.DB.prepare("UPDATE listings SET fails = ?1, status = CASE WHEN ?1 >= ?2 THEN 'paused' ELSE status END WHERE id = ?3").bind(fails, PAUSE_AFTER_FAILS, row.id).run();
     if (fails >= PAUSE_AFTER_FAILS) console.error(JSON.stringify({ event: "listing_paused", id: row.id, fails }));
-    if (e instanceof Fail) return c.json({ error: { code: e.code, message: `${e.message} You were not charged.` }, notCharged: notChargedProof(payment, req) }, e.status);
-    throw e;
+    if (e instanceof Fail) return c.json({ error: { code: e.code, message: `${e.message} You were not charged.` }, notCharged: await failed(c.env, { resource: r.id, kind: "error", code: e.code, payment, req, payer: verified.payer }) }, e.status);
+    console.error(JSON.stringify({ event: "seller_crashed", resource: r.id, err: String((e as any)?.stack ?? e).slice(0, 500) }));
+    return c.json({ error: { code: "resource_failed", message: "Something broke while calling the seller. You were not charged." }, notCharged: await failed(c.env, { resource: r.id, kind: "crash", code: "resource_failed", payment, req, payer: verified.payer }) }, 502);
   }
   const ms = Date.now() - started;
 
@@ -451,8 +452,11 @@ export async function callListing(c: Context<{ Bindings: Env }>) {
   if (!settled.ok) {
     console.error(JSON.stringify({ event: "settle_failed", resource: r.id, code: settled.code, message: settled.message, tx: settled.tx }));
     if (!pending) {
-      if (settled.code === "settle_failed") await releaseNonce(c.env.DB, payment);
-      return paymentError(c, settled.code, `Payment did not settle: ${settled.message}`);
+      if (settled.code !== "settle_failed") return paymentError(c, settled.code, `Payment did not settle: ${settled.message}`);
+      // The transfer did not go through: nothing moved, the nonce is released, and the failure is public.
+      await releaseNonce(c.env.DB, payment);
+      const notCharged = await failed(c.env, { resource: r.id, kind: "settle", code: settled.code, payment, req, payer: verified.payer });
+      return c.json({ x402Version: 2, error: `Payment did not settle: ${settled.message}`, code: settled.code, accepts: [], notCharged }, 402);
     }
   }
   const tx = settled.ok ? settled.tx : settled.tx!;

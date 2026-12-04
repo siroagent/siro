@@ -6,6 +6,7 @@ import { cors } from "hono/cors";
 import { CATEGORIES, RESOURCES, ROUTER, byId, toUnits } from "../shared/catalog";
 import { bazaarExtension } from "./bazaar";
 import { Fail } from "./fail";
+import { failed } from "./failures";
 import { premiumReady, SLOW_PAYMENT_SECONDS } from "./premium";
 import { resultReceipt, settlementStatements } from "./proof";
 import { forgetMessage } from "../shared/privacy";
@@ -25,7 +26,6 @@ import {
   isPayerAddress,
   lockNonce,
   normPayer,
-  notChargedProof,
   paymentError,
   paymentRequired,
   paymentResponseHeader,
@@ -245,7 +245,7 @@ v1.post("/:id", async (c) => {
     await releaseNonce(c.env.DB, payment);
     return c.json({
       error: { code: "test_failure", message: "Failed on purpose (x-siro-fail-test). Your payment was verified, then the tool was not run and nothing was settled. You were not charged." },
-      notCharged: notChargedProof(payment, req),
+      notCharged: await failed(c.env, { resource: r.id, kind: "test", code: "test_failure", payment, req, payer: verified.payer }),
     }, 502);
   }
 
@@ -256,9 +256,9 @@ v1.post("/:id", async (c) => {
     result = await execute(metered(c.env, meter), r, input!);
   } catch (e) {
     await releaseNonce(c.env.DB, payment);
-    if (e instanceof Fail) return c.json({ error: { code: e.code, message: e.message }, notCharged: notChargedProof(payment, req) }, e.status);
+    if (e instanceof Fail) return c.json({ error: { code: e.code, message: e.message }, notCharged: await failed(c.env, { resource: r.id, kind: "error", code: e.code, payment, req, payer: verified.payer }) }, e.status);
     console.error(JSON.stringify({ event: "execute_crashed", resource: r.id, err: String((e as any)?.stack ?? e).slice(0, 500) }));
-    return c.json({ error: { code: "resource_failed", message: "Something broke while running this resource. You were not charged." }, notCharged: notChargedProof(payment, req) }, 502);
+    return c.json({ error: { code: "resource_failed", message: "Something broke while running this resource. You were not charged." }, notCharged: await failed(c.env, { resource: r.id, kind: "crash", code: "resource_failed", payment, req, payer: verified.payer }) }, 502);
   }
   const ms = Date.now() - started;
 
@@ -269,8 +269,11 @@ v1.post("/:id", async (c) => {
   if (!settled.ok) {
     console.error(JSON.stringify({ event: "settle_failed", resource: r.id, code: settled.code, message: settled.message, tx: settled.tx }));
     if (!pending) {
-      if (settled.code === "settle_failed") await releaseNonce(c.env.DB, payment);
-      return paymentError(c, settled.code, `Payment did not settle: ${settled.message}`);
+      if (settled.code !== "settle_failed") return paymentError(c, settled.code, `Payment did not settle: ${settled.message}`);
+      // The transfer did not go through: nothing moved, the nonce is released, and the failure is public.
+      await releaseNonce(c.env.DB, payment);
+      const notCharged = await failed(c.env, { resource: r.id, kind: "settle", code: settled.code, payment, req, payer: verified.payer });
+      return c.json({ x402Version: 2, error: `Payment did not settle: ${settled.message}`, code: settled.code, accepts: [], notCharged }, 402);
     }
   }
   const tx = settled.ok ? settled.tx : settled.tx!;
