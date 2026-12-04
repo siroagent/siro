@@ -32,11 +32,12 @@ export async function resultReceipt(result: unknown): Promise<ResultReceipt> {
 }
 
 /** The settlement insert with the receipt columns, plus the full result when a team wallet paid. */
-export function settlementStatements(db: D1Database, s: { resource: string; network: string; payer: string; amount: number; tx: string; ms: number; pending?: boolean }, rr: ResultReceipt) {
+/** cost: what the call cost Siro upstream in 6-decimal units (shared/costs.ts rates), null when unknown. */
+export function settlementStatements(db: D1Database, s: { resource: string; network: string; payer: string; amount: number; tx: string; ms: number; pending?: boolean; cost: number | null }, rr: ResultReceipt) {
   const out = [
     db
-      .prepare("INSERT INTO settlements (resource, network, payer, amount, tx, ms, at, result_sha, result_bytes, result_kind, media_key, pending) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)")
-      .bind(s.resource, s.network, s.payer, s.amount, s.tx, s.ms, Math.floor(Date.now() / 1000), rr.sha, rr.bytes, rr.kind, rr.mediaKey, s.pending ? 1 : 0),
+      .prepare("INSERT INTO settlements (resource, network, payer, amount, tx, ms, at, result_sha, result_bytes, result_kind, media_key, pending, cost) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)")
+      .bind(s.resource, s.network, s.payer, s.amount, s.tx, s.ms, Math.floor(Date.now() / 1000), rr.sha, rr.bytes, rr.kind, rr.mediaKey, s.pending ? 1 : 0, s.cost),
   ];
   if (PROOF_PAYERS.has(s.payer.toLowerCase())) {
     const cut = rr.json.length > MAX_PROOF_BYTES;

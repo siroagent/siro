@@ -16,6 +16,7 @@ import { base58 } from "@scure/base";
 import { giveBackFree, holderTier, readPass, takeFree } from "./holder";
 import { FREE_TOOLS, discounted } from "../shared/holder";
 import { execute, prepare, routerCheck, routerPick } from "./run";
+import { Meter, metered } from "./meter";
 import { pickSummary } from "../shared/router";
 import { callListing, describeListing } from "./sell";
 import {
@@ -235,9 +236,10 @@ v1.post("/:id", async (c) => {
   }
 
   const started = Date.now();
+  const meter = new Meter();
   let result: unknown;
   try {
-    result = await execute(c.env, r, input!);
+    result = await execute(metered(c.env, meter), r, input!);
   } catch (e) {
     await releaseNonce(c.env.DB, payment);
     if (e instanceof Fail) return err(c, e.status, e.code, e.message);
@@ -261,7 +263,7 @@ v1.post("/:id", async (c) => {
   const payer = settled.ok ? settled.payer : verified.payer;
 
   const rr = await resultReceipt(result);
-  await c.env.DB.batch(settlementStatements(c.env.DB, { resource: r.id, network: req.network, payer, amount: Number(amount), tx, ms, pending }, rr))
+  await c.env.DB.batch(settlementStatements(c.env.DB, { resource: r.id, network: req.network, payer, amount: Number(amount), tx, ms, pending, cost: meter.units() }, rr))
     .catch((e) => console.error(JSON.stringify({ event: "settlement_log_failed", err: String(e) })));
 
   paymentResponseHeader(c, { tx, payer }, req.network);

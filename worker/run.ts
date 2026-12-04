@@ -6,6 +6,7 @@ import { Fail } from "./fail";
 import { findMarket, normalizeMarket, predictionMarkets, priceHistory, stockQuote, stockTokens } from "./markets";
 import { addressOf, contractCheck, gasNow, networkOf, poolList, readToken, tokenMarket, walletBalances } from "./onchain";
 import { premiumReady, runPremium } from "./premium";
+import { meterOf } from "./meter";
 import { PickError, RETRY_DAILY_UNITS, checkAnswer, pickModel, pickSummary, readCheck, retryLadder, type Check, type Pick } from "../shared/router";
 import { toUnits } from "../shared/catalog";
 
@@ -76,11 +77,22 @@ function aiFail(err: unknown): Fail {
 }
 
 async function ai(env: Env, model: string, input: unknown): Promise<any> {
+  let out: any;
   try {
-    return await env.AI.run(model as any, input as any);
+    out = await env.AI.run(model as any, input as any);
   } catch (err) {
     throw aiFail(err);
   }
+  // Language models report their tokens, Whisper the audio length; speech is priced by its characters, and the
+  // other models have a fixed cost per call at Siro's fixed settings.
+  const text = (input as any)?.text;
+  meterOf(env)?.add(model, {
+    inTokens: out?.usage?.prompt_tokens,
+    outTokens: out?.usage?.completion_tokens,
+    seconds: out?.transcription_info?.duration,
+    chars: typeof text === "string" ? text.length : undefined,
+  });
+  return out;
 }
 
 function textOf(out: any): string {
