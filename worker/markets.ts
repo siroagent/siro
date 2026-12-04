@@ -41,7 +41,10 @@ function market(m: any, eventSlug?: string) {
     question: m.question,
     slug: m.slug,
     url: `https://polymarket.com/event/${eventSlug ?? m.events?.[0]?.slug ?? m.slug}`,
-    outcomes: names.map((name, i) => ({ name, probability: Number.isFinite(prices[i]) ? Math.round(prices[i] * 1000) / 10 : null })),
+    // probability is a percent rounded to one decimal; price is Polymarket's own 0-to-1 price. Each is rounded or
+    // quoted on its own, so a market's outcomes can add up to a little over or under 100 (or 1).
+    probabilityUnit: "percent",
+    outcomes: names.map((name, i) => ({ name, probability: Number.isFinite(prices[i]) ? Math.round(prices[i] * 1000) / 10 : null, price: Number.isFinite(prices[i]) ? prices[i] : null })),
     volume24hUsd: num(m.volume24hr),
     volumeUsd: num(m.volumeNum ?? m.volume),
     liquidityUsd: num(m.liquidityNum ?? m.liquidity),

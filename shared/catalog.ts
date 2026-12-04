@@ -502,7 +502,7 @@ export const RESOURCES: Resource[] = [
     price: "0.003",
     summary: "Live Polymarket markets with outcome odds, volume, liquidity and end date. Search by topic or browse the busiest.",
     provider: "Siro · Polymarket",
-    returns: "{ markets[]: { question, outcomes[{ name, probability }], volume24hUsd, liquidityUsd, endDate, url } }",
+    returns: "{ markets[]: { question, probabilityUnit: \"percent\", outcomes[{ name, probability (percent), price (0 to 1) }], volume24hUsd, liquidityUsd, endDate, url } }",
     fields: [
       { name: "query", type: "string", description: "Topic to search, e.g. fed rates, bitcoin, election.", max: 120, example: "bitcoin" },
       { name: "sort", type: "enum", description: "Without a query: busiest, ending soon or newest.", options: ["volume", "ending", "new"], example: "volume" },
@@ -517,7 +517,7 @@ export const RESOURCES: Resource[] = [
     price: "0.02",
     summary: "One Polymarket market, read by an LLM: what the odds price in, the week's move, catalysts and risks.",
     provider: "Siro · Polymarket · Workers AI",
-    returns: "{ market, history[], read: { summary, pricedIn, lean, confidence, catalysts[], risks[] } }",
+    returns: "{ market: { question, probabilityUnit: \"percent\", outcomes[{ name, probability (percent), price (0 to 1) }] }, history[] (percent), read: { summary, pricedIn, lean, confidence, catalysts[], risks[] } }",
     fields: [{ name: "market", type: "string", required: true, description: "Polymarket link, slug, market id, or a few words to find the busiest matching market.", max: 300, example: "fed interest rates" }],
     tags: ["polymarket", "prediction", "analysis", "odds", "forecast"],
   },

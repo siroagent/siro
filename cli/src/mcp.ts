@@ -84,11 +84,18 @@ export async function runMcp() {
     {
       title: "Call a Siro resource",
       description: "Run one Siro resource and pay its exact price over x402 from the local wallet, within the per-payment and daily caps. Failed calls are not charged. If the wallet holds $SIRO it is quoted the holder price, and Siro's own data tools run free while the day's holder allowance lasts.",
-      inputSchema: { resource: z.string().describe("Resource id, e.g. market-brief, prediction-markets, stock-signal, flux-2-dev."), input: z.record(z.string(), z.any()).optional().describe("Input fields for the resource."), network: NET },
+      inputSchema: {
+        resource: z.string().optional().describe("Resource id, e.g. market-brief, prediction-markets, stock-signal, flux-2-dev, llm-auto."),
+        id: z.string().optional().describe("Same as resource."),
+        input: z.record(z.string(), z.any()).optional().describe("Input fields for the resource."),
+        network: NET,
+      },
     },
-    async ({ resource, input, network }) => {
+    async ({ resource, id, input, network }) => {
+      const tool = resource ?? id;
+      if (!tool) return { isError: true, content: [{ type: "text" as const, text: 'Pass the tool id as "resource", e.g. {"resource":"gas-now","input":{}}.' }] };
       try {
-        return result(await wm.call(resource, input ?? {}, { network }));
+        return result(await wm.call(tool, input ?? {}, { network }));
       } catch (e) {
         return failure(e);
       }

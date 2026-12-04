@@ -13,6 +13,7 @@ import { marketHealth } from "./onchain";
 import { TOKENS } from "../shared/swap";
 import { mcp, serverCard } from "./mcp";
 import { openapi } from "./openapi";
+import { llmsTxt } from "./llms";
 import { v1 } from "./v1";
 import { sell } from "./sell";
 import { RESULT_TTL_SECONDS } from "../shared/privacy";
@@ -214,6 +215,13 @@ app.get("/openapi.json", (c) => {
   c.header("Access-Control-Allow-Origin", "*");
   c.header("Cache-Control", "public, max-age=600");
   return c.json(openapi(c.env, "1.0.0"));
+});
+
+// The first file a cold agent reads: every live tool with its price, how a call is paid, and what a failure costs.
+app.get("/llms.txt", (c) => {
+  c.header("Access-Control-Allow-Origin", "*");
+  c.header("Cache-Control", "public, max-age=600");
+  return c.text(llmsTxt(c.env, new URL(c.req.url).origin));
 });
 
 app.get("/.well-known/mcp/server-card.json", (c) => {

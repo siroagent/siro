@@ -4,6 +4,12 @@ Dates are UTC.
 
 ## 2026-12-04
 
+- Fixes from the Minimum Viable Agent field test (4 Dec):
+  - The Cheapest Model router (`llm-auto`) is listed in `/v1/resources` data, `siro resources` and the MCP tool list, so an agent searching the catalog finds it. `count` stays the number of tools.
+  - `/llms.txt`: every live tool with its price, how a call is paid, the ways in, and what a failure costs. Generated from the catalog that prices the quotes.
+  - MCP `siro_call` takes the tool id as `resource` or `id`, and a missing id names the field; `siro_resource_schema` takes either too. CLI 0.1.6 does the same in the local MCP server.
+  - Prediction markets: outcomes carry `probability` as a percent (`probabilityUnit: "percent"`) and Polymarket's own 0 to 1 `price`; rounded outcomes can add up to a little over or under 100.
+  - The skill says a call that fails after you signed is not settled and its authorization is released.
 - `/api/ledger` rows carry `costUsd`: what each paid call cost Siro upstream, at the providers' published rates (`shared/costs.ts`), so the margin on every call can be checked. Router retries count in the cost. Calls before this change show `null`. A seller listing's whole price goes to the seller, so its cost is the full amount.
 - CLI 0.1.5: the wallet password prompt reads keys directly, so Enter is no longer lost in some macOS terminals.
 

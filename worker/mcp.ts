@@ -6,7 +6,7 @@
 // Agents without an x402 wallet can run the local server (`siro mcp` from the CLI), which pays
 // automatically inside the user's caps.
 import { Hono } from "hono";
-import { CATEGORIES, RESOURCES, byId, formatPrice } from "../shared/catalog";
+import { CATEGORIES, RESOURCES, ROUTER, byId, formatPrice } from "../shared/catalog";
 import { TOKENS } from "../shared/swap";
 import { bazaarExtension, exampleBody } from "./bazaar";
 import { discover } from "./discover";
@@ -53,10 +53,10 @@ const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        resource: { type: "string", description: "Resource id from siro_resources, e.g. \"gas-now\"." },
+        resource: { type: "string", description: "Resource id from siro_resources, e.g. \"gas-now\". \"id\" is accepted too." },
+        id: { type: "string", description: "Same as resource." },
         input: { type: "object", description: "Input object matching the resource's schema from siro_resource_schema, e.g. {\"network\":\"base\"}." },
       },
-      required: ["resource"],
     },
     annotations: { readOnlyHint: false, openWorldHint: true },
   },
@@ -109,14 +109,16 @@ async function callTool(env: Env, name: string, args: Args, meta: Args | undefin
   switch (name) {
     case "siro_resources": {
       const q = String(args.query ?? "").toLowerCase();
-      const list = RESOURCES.filter((r) => (!args.category || r.category === args.category) && (!q || `${r.id} ${r.name} ${r.summary} ${(r.tags ?? []).join(" ")}`.toLowerCase().includes(q)));
+      const list = [...RESOURCES, ROUTER].filter((r) => (!args.category || r.category === args.category) && (!q || `${r.id} ${r.name} ${r.summary} ${(r.tags ?? []).join(" ")}`.toLowerCase().includes(q)));
       const data = list.map((r) => ({ id: r.id, name: r.name, category: CATEGORIES[r.category], priceUsd: r.price, summary: r.summary }));
       return { content: text(data), structuredContent: { resources: data } };
     }
     case "siro_resource_schema":
     case "siro_resource": {
-      const card = resourceCard(String(args.id ?? ""));
-      if (!card) return toolError("not_found", `No resource ${args.id}. Use siro_resources to find ids.`);
+      const id = String(args.id ?? args.resource ?? "");
+      if (!id) return toolError("missing_id", 'Pass the tool id as "id", e.g. {"id":"gas-now"}. Use siro_resources to find ids.');
+      const card = resourceCard(id);
+      if (!card) return toolError("not_found", `No resource ${id}. Use siro_resources to find ids.`);
       return { content: text(card), structuredContent: card };
     }
     case "siro_discover": {
@@ -137,8 +139,9 @@ async function callTool(env: Env, name: string, args: Args, meta: Args | undefin
       return { content: text({ network: net, count: tokens.length, tokens: tokens.slice(0, 60), note: tokens.length > 60 ? `${tokens.length - 60} more; filter with a symbol` : undefined }), structuredContent: { network: net, tokens } };
     }
     case "siro_call": {
-      const r = byId(String(args.resource ?? ""));
-      if (!r) return toolError("not_found", `No resource ${args.resource}. Use siro_resources.`);
+      // The tool id goes in "resource"; "id" is accepted too, since siro_resource_schema takes "id".
+      const r = byId(String(args.resource ?? args.id ?? ""));
+      if (!r) return toolError(args.resource ?? args.id ? "not_found" : "missing_resource", args.resource ?? args.id ? `No resource ${args.resource ?? args.id}. Use siro_resources.` : 'Pass the tool id as "resource", e.g. {"resource":"gas-now","input":{}}.');
       const payment = meta?.["x402/payment"];
       const headers: Record<string, string> = { "content-type": "application/json" };
       if (payment) headers["payment-signature"] = typeof payment === "string" ? payment : b64(JSON.stringify(payment));
