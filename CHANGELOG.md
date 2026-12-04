@@ -4,6 +4,7 @@ Dates are UTC.
 
 ## 2026-12-04
 
+- `/api/ledger` rows carry `costUsd`: what each paid call cost Siro upstream, at the providers' published rates (`shared/costs.ts`), so the margin on every call can be checked. Router retries count in the cost. Calls before this change show `null`. A seller listing's whole price goes to the seller, so its cost is the full amount.
 - CLI 0.1.5: the wallet password prompt reads keys directly, so Enter is no longer lost in some macOS terminals.
 
 ## 2026-12-03

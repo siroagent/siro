@@ -450,7 +450,7 @@ export async function callListing(c: Context<{ Bindings: Env }>) {
   const payer = settled.ok ? settled.payer : verified.payer;
   const rr = await resultReceipt(result);
   await c.env.DB.batch([
-    ...settlementStatements(c.env.DB, { resource: r.id, network: req.network, payer, amount: Number(amount), tx, ms }, rr),
+    ...settlementStatements(c.env.DB, { resource: r.id, network: req.network, payer, amount: Number(amount), tx, ms, pending, cost: Number(amount) /* the whole price goes to the seller */ }, rr),
     c.env.DB.prepare("UPDATE listings SET fails = 0 WHERE id = ?1").bind(row.id),
   ]).catch((e) => console.error(JSON.stringify({ event: "settlement_log_failed", err: String(e) })));
 
