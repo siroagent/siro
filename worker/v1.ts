@@ -25,6 +25,7 @@ import {
   isPayerAddress,
   lockNonce,
   normPayer,
+  notChargedProof,
   paymentError,
   paymentRequired,
   paymentResponseHeader,
@@ -44,7 +45,7 @@ v1.use(
   cors({
     origin: "*",
     allowMethods: ["GET", "POST", "OPTIONS"],
-    allowHeaders: ["content-type", "payment-signature", "x-payment", "x-siro-holder", "x-siro-pass"],
+    allowHeaders: ["content-type", "payment-signature", "x-payment", "x-siro-holder", "x-siro-pass", "x-siro-fail-test"],
     exposeHeaders: ["payment-required", "payment-response"],
   }),
 );
@@ -237,6 +238,17 @@ v1.post("/:id", async (c) => {
     return paymentError(c, "holder_mismatch", "The holder price is for payments from the $SIRO wallet itself. Pay from that wallet, or leave out x-siro-holder to pay the full price.");
   }
 
+  // Fail test (x-siro-fail-test: 1): the payment is signed and verified like any other, then the call fails on purpose
+  // instead of running the tool. Nothing settles, and the answer carries what the payer can check on-chain to see
+  // that no money moved. This is how "a failed call is never charged" can be tested from outside.
+  if (c.req.header("x-siro-fail-test") === "1") {
+    await releaseNonce(c.env.DB, payment);
+    return c.json({
+      error: { code: "test_failure", message: "Failed on purpose (x-siro-fail-test). Your payment was verified, then the tool was not run and nothing was settled. You were not charged." },
+      notCharged: notChargedProof(payment, req),
+    }, 502);
+  }
+
   const started = Date.now();
   const meter = new Meter();
   let result: unknown;
@@ -244,9 +256,9 @@ v1.post("/:id", async (c) => {
     result = await execute(metered(c.env, meter), r, input!);
   } catch (e) {
     await releaseNonce(c.env.DB, payment);
-    if (e instanceof Fail) return err(c, e.status, e.code, e.message);
+    if (e instanceof Fail) return c.json({ error: { code: e.code, message: e.message }, notCharged: notChargedProof(payment, req) }, e.status);
     console.error(JSON.stringify({ event: "execute_crashed", resource: r.id, err: String((e as any)?.stack ?? e).slice(0, 500) }));
-    return err(c, 502, "resource_failed", "Something broke while running this resource. You were not charged.");
+    return c.json({ error: { code: "resource_failed", message: "Something broke while running this resource. You were not charged." }, notCharged: notChargedProof(payment, req) }, 502);
   }
   const ms = Date.now() - started;
 

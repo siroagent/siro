@@ -50,10 +50,17 @@ export class SiroError extends Error {
   constructor(
     public code: string,
     message: string,
+    /** For a call that failed after the payment was signed: Siro's notCharged proof and this wallet's own on-chain check of it. */
+    public detail?: { notCharged: NotCharged; onChain: OnChainCheck | null },
   ) {
     super(message);
   }
 }
+
+export type NotCharged = { network: string; token: string; from?: string; nonce?: string; validBefore?: number; check: string };
+export type OnChainCheck = { chain: string; token: string; used: boolean; usableUntil: string; expired: boolean };
+
+const AUTH_STATE_ABI = [{ type: "function", name: "authorizationState", stateMutability: "view", inputs: [{ name: "authorizer", type: "address" }, { name: "nonce", type: "bytes32" }], outputs: [{ type: "bool" }] }] as const;
 
 const CHAINS = { robinhood, base, arbitrum, polygon } as const;
 export const DEFAULT_LIMITS: Limits = { perPayment: 0.1, perDay: 1, perSwap: 25 };
@@ -188,8 +195,24 @@ export class Siro {
    * Runs a Siro resource. A wallet holding $SIRO is quoted its holder price (x-siro-holder), and Siro's own
    * data tools run free while the day's holder allowance lasts; `free: false` always pays.
    */
-  async call(id: string, input: Record<string, unknown> = {}, o: { network?: Net; free?: boolean } = {}) {
-    if (o.free !== false && FREE_TOOLS.includes(id)) {
+  /**
+   * Reads, from the chain itself, whether the signed transfer behind a failed call was ever used: EIP-3009
+   * authorizationState(from, nonce) on the stablecoin. Null on Solana (the transaction was simply never sent).
+   */
+  async checkNotCharged(p: NotCharged): Promise<OnChainCheck | null> {
+    const chain = PAY_CHAINS.find((c) => c.caip === p.network);
+    if (!chain || chain.vm !== "evm" || !p.from || !p.nonce) return null;
+    const used = (await this.client(chain.key as EvmNet).readContract({ address: p.token as Hex, abi: AUTH_STATE_ABI, functionName: "authorizationState", args: [p.from as Hex, p.nonce as Hex] })) as boolean;
+    const until = (p.validBefore ?? 0) * 1000;
+    return { chain: chain.name, token: chain.symbol, used, usableUntil: new Date(until).toISOString(), expired: Date.now() > until };
+  }
+
+  /**
+   * Runs a Siro resource. failTest: the payment is signed and verified, then Siro fails on purpose without running
+   * the tool, and the error carries what to check on-chain (this wallet checks it too, in SiroError.detail).
+   */
+  async call(id: string, input: Record<string, unknown> = {}, o: { network?: Net; free?: boolean; failTest?: boolean } = {}) {
+    if (!o.failTest && o.free !== false && FREE_TOOLS.includes(id)) {
       const h = await this.holder().catch(() => null);
       if (h?.tier && h.freeLeftToday > 0) {
         const free = await this.callFree(id, input);
@@ -197,7 +220,7 @@ export class Siro {
       }
     }
     const evm = (o.network ?? this.network) !== "solana";
-    const headers: Record<string, string> = { "content-type": "application/json", ...(evm ? { "x-siro-holder": this.address } : {}) };
+    const headers: Record<string, string> = { "content-type": "application/json", ...(evm ? { "x-siro-holder": this.address } : {}), ...(o.failTest ? { "x-siro-fail-test": "1" } : {}) };
     const go = () => this.paidFetch("resource", id, `${this.baseUrl}/v1/${id}`, { method: "POST", headers, body: JSON.stringify(input) }, o.network);
     let { res, paid } = await go();
     let out: any = await res.json().catch(() => ({}));
@@ -209,6 +232,10 @@ export class Siro {
     }
     const refused = this.rejected(res, out, paid);
     if (refused) throw refused;
+    if (!res.ok && out?.notCharged) {
+      const onChain = await this.checkNotCharged(out.notCharged).catch(() => null);
+      throw new SiroError(out?.error?.code ?? "failed", out?.error?.message ?? `HTTP ${res.status}`, { notCharged: out.notCharged, onChain });
+    }
     if (!res.ok) throw new SiroError(out?.error?.code ?? "http_error", out?.error?.message ?? (typeof out?.error === "string" ? out.error : `HTTP ${res.status}`));
     if (paid && out.receipt) this.ledger.record({ at: Date.now(), kind: "resource", what: id, usd: out.receipt.amountUsd, network: paid.req.chain.key, tx: out.receipt.tx, payer: paid.from });
     return out as { resource: string; result: any; receipt: { network: string; asset: string; amountUsd: number; payer: string; tx: string; ms: number; holderDiscountPct?: number; fullPriceUsd?: number } | null; free?: { holder: string; tier: string; leftToday: number } };

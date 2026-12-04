@@ -21,6 +21,7 @@ import {
   allRequirements,
   chainFor,
   lockNonce,
+  notChargedProof,
   paymentError,
   paymentRequired,
   paymentResponseHeader,
@@ -422,6 +423,14 @@ export async function callListing(c: Context<{ Bindings: Env }>) {
     await releaseNonce(c.env.DB, payment);
     return paymentError(c, verified.code, verified.message);
   }
+  // Same fail test as Siro's own tools: verified, then not run and not settled. The seller is never called.
+  if (c.req.header("x-siro-fail-test") === "1") {
+    await releaseNonce(c.env.DB, payment);
+    return c.json({
+      error: { code: "test_failure", message: "Failed on purpose (x-siro-fail-test). Your payment was verified, then the tool was not run and nothing was settled. You were not charged." },
+      notCharged: notChargedProof(payment, req),
+    }, 502);
+  }
 
   const started = Date.now();
   let result: unknown;
@@ -432,7 +441,7 @@ export async function callListing(c: Context<{ Bindings: Env }>) {
     const fails = row.fails + 1;
     await c.env.DB.prepare("UPDATE listings SET fails = ?1, status = CASE WHEN ?1 >= ?2 THEN 'paused' ELSE status END WHERE id = ?3").bind(fails, PAUSE_AFTER_FAILS, row.id).run();
     if (fails >= PAUSE_AFTER_FAILS) console.error(JSON.stringify({ event: "listing_paused", id: row.id, fails }));
-    if (e instanceof Fail) return err(c, e.status, e.code, `${e.message} You were not charged.`);
+    if (e instanceof Fail) return c.json({ error: { code: e.code, message: `${e.message} You were not charged.` }, notCharged: notChargedProof(payment, req) }, e.status);
     throw e;
   }
   const ms = Date.now() - started;

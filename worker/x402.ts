@@ -334,6 +334,28 @@ export async function lockNonce(db: D1Database, p: PaymentPayload): Promise<bool
 }
 
 /** A nonce whose call failed before settlement can be used again by the client. */
+/**
+ * What a payer can check after a call failed, so "you were not charged" does not rest on Siro's word.
+ * EVM: the EIP-3009 authorization; authorizationState(from, nonce) on the token stays false while it is unused,
+ * and after validBefore it can never be used. Solana: the signed transaction was never broadcast, and it dies with
+ * its blockhash about a minute after signing.
+ */
+export function notChargedProof(p: PaymentPayload, req: Requirements) {
+  const chain = chainFor(req.network);
+  if (isEvm(p.payload)) {
+    const a = p.payload.authorization;
+    return {
+      network: req.network,
+      token: req.asset,
+      from: a.from,
+      nonce: a.nonce,
+      validBefore: Number(a.validBefore),
+      check: `authorizationState(${a.from}, ${a.nonce}) on ${chain.symbol} ${req.asset} returns false: this signed transfer was never used. After validBefore (${new Date(Number(a.validBefore) * 1000).toISOString()}) it can never be used.`,
+    };
+  }
+  return { network: req.network, token: req.asset, check: "The signed transaction was never broadcast. It expires with its blockhash about a minute after signing, and your USDC balance is unchanged." };
+}
+
 export async function releaseNonce(db: D1Database, p: PaymentPayload): Promise<void> {
   await db.prepare("DELETE FROM x402_nonces WHERE nonce = ?1").bind(await nonceOf(p)).run();
 }

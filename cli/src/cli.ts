@@ -8,6 +8,7 @@ import { openWallet } from "./local.js";
 import { solanaKeyFromEvm } from "../../shared/solana";
 import { HOME, config, hasWallet, keystoreAddress, keystoreSolana, loadKey, rememberSolana, saveConfig, saveKey, spendLog } from "./store.js";
 import { VERSION } from "./version.js";
+import { updateNotice } from "./update.js";
 
 const HELP = `siro ${VERSION}: an x402 wallet for agents (Robinhood Chain, Solana, Base, Arbitrum, Polygon)
 
@@ -21,7 +22,8 @@ Wallet
 
 Pay
   siro resources [words]            Siro's pay-per-call catalog
-  siro call <id> [field=value ...]  run a resource and pay its price  (--json '{...}' for complex input; --no-free always pays)
+  siro call <id> [field=value ...]  run a resource and pay its price  (--json '{...}' for complex input; --no-free always pays;
+                                    --fail-test signs, then fails on purpose: shows on-chain that nothing was charged)
   siro holder                       $SIRO held by this wallet: holder discount and free data runs left today
   siro discover <words>             search third-party x402 services
   siro pay <url> [field=value ...]  call any x402 URL and pay it       (--post to send a JSON body)
@@ -43,7 +45,7 @@ function parse(argv: string[]): Args {
     if (a.startsWith("--")) {
       const [k, v] = a.slice(2).split("=", 2);
       if (v !== undefined) out.flags[k] = v;
-      else if (argv[i + 1] && !argv[i + 1].startsWith("--") && !["yes", "post", "import", "no-free"].includes(k)) out.flags[k] = argv[++i];
+      else if (argv[i + 1] && !argv[i + 1].startsWith("--") && !["yes", "post", "import", "no-free", "fail-test"].includes(k)) out.flags[k] = argv[++i];
       else out.flags[k] = true;
     } else out._.push(a);
   }
@@ -140,10 +142,25 @@ async function saveMedia(r: any, out: string) {
   console.log(`Saved ${out}`);
 }
 
+/** A call that failed after signing: what Siro said, and what this wallet read on-chain about the signed transfer. */
+function printNotCharged(e: SiroError) {
+  const { notCharged: p, onChain: c } = e.detail!;
+  console.error(`✗ ${e.message} (${e.code})`);
+  if (c) {
+    console.error(`  Checked on ${c.chain} just now: authorizationState(${p.from}, ${p.nonce}) on ${c.token} ${p.token} = ${c.used}`);
+    console.error(c.used ? "  ⚠ That signed transfer WAS used. Report this with the nonce above." : `  ✓ Never used: no ${c.token} left this wallet for this call.`);
+    console.error(c.expired ? "  The authorization has expired, so it can never be used now." : `  It expires at ${c.usableUntil}; after that it can never be used. Re-check any time with the call above.`);
+  } else console.error(`  ${p.check}`);
+}
+
+const QUIET = new Set(["mcp", "version", "--version", "help", "--help", "-h"]);
+let notice: Promise<string | null> = Promise.resolve(null);
+
 async function main() {
   const a = parse(process.argv.slice(2));
   const cmd = a._.shift() ?? (a.flags.version ? "version" : "help");
   const yes = a.flags.yes === true;
+  if (!QUIET.has(cmd)) notice = updateNotice(VERSION, process.env.SIRO_URL ?? "https://siroagent.com").catch(() => null);
 
   switch (cmd) {
     case "help":
@@ -244,9 +261,19 @@ async function main() {
     case "call": {
       const id = a._[0] ?? die("Which resource? e.g. siro call gas-now network=base");
       const wm = openWallet(await password(), approver(yes));
-      const out = await wm.call(id, inputOf(a, 1), { network: net(a.flags.network), free: a.flags["no-free"] ? false : undefined });
+      const failTest = a.flags["fail-test"] === true;
+      let out;
+      try {
+        out = await wm.call(id, inputOf(a, 1), { network: net(a.flags.network), free: a.flags["no-free"] ? false : undefined, failTest });
+      } catch (e) {
+        if (!(e instanceof SiroError) || !e.detail) throw e;
+        printNotCharged(e);
+        if (failTest && e.code === "test_failure" && e.detail.onChain?.used !== true) return;
+        process.exit(1);
+      }
       if (out.free) console.error(`✓ Free $SIRO holder run (${out.free.tier}) · ${out.free.leftToday} left today`);
       if (out.receipt) console.error(`✓ Paid $${out.receipt.amountUsd} ${out.receipt.asset}${out.receipt.holderDiscountPct ? ` (holder price, ${out.receipt.holderDiscountPct}% off $${out.receipt.fullPriceUsd})` : ""} · ${EXPLORER(out.receipt.network)}/tx/${out.receipt.tx}`);
+      if (failTest) console.error("⚠ The server ran this call normally instead of failing it on purpose, so it was paid as usual. Update siro, or check SIRO_URL.");
       if (typeof a.flags.out === "string") await saveMedia(out.result, a.flags.out);
       return printResult(out.result);
     }
@@ -301,7 +328,12 @@ async function main() {
   }
 }
 
-main().catch((e) => {
+main()
+  .then(async () => {
+    const line = await notice;
+    if (line) console.error(`\n${line}`);
+  })
+  .catch((e) => {
   if (e instanceof SiroError && e.code === "declined") die("Cancelled. Nothing was paid.");
   die(e instanceof SiroError ? `${e.message} (${e.code})` : (e?.shortMessage ?? e?.message ?? String(e)));
 });
