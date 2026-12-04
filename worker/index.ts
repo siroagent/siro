@@ -85,7 +85,9 @@ api.get("/failures", async (c) => {
   c.header("Cache-Control", "public, max-age=20");
   return c.json({
     about: "Paid calls that failed after the payment was signed and verified. None settled and every nonce was released. kind: error (the tool returned an error), crash (an unexpected failure), settle (the transfer failed after the tool ran), test (a fail test the payer asked for with x-siro-fail-test). Check any row: authorizationState(payer, nonce) on the token returns false.",
-    since: "2026-12-04",
+    // The log went live with deploy 1b68a1b3. Failures before then (fail tests included) were not recorded.
+    since: "2026-12-04T13:25:00Z",
+    sinceNote: "Logging started at 13:25 UTC on 4 December 2026. Paid calls that failed before then are not listed.",
     ...(await listFailures(c.env, before, limit)),
   });
 });
