@@ -4,6 +4,10 @@ Dates are UTC.
 
 ## 2026-12-04
 
+- After the Minimum Viable Agent retest:
+  - Fail test: a signed call with `x-siro-fail-test: 1` is verified, then fails on purpose without running the tool (502 `test_failure`), so "a failed call is never charged" can be tested from outside. CLI `siro call <id> --fail-test`, MCP `siro_call` with `failTest: true`.
+  - Every failure after signing (tool errors, crashes, the fail test, seller listings) returns `notCharged`: token, from, nonce and validBefore, so the payer can read `authorizationState(from, nonce)` on-chain. The CLI reads it and prints the result.
+  - CLI 0.1.7 says when a newer version is out (checked at most once a day from `/cli/latest.json`; never printed in `siro mcp`, where `siro_wallet` shows it instead; `SIRO_NO_UPDATE_CHECK=1` turns it off).
 - Fixes from the Minimum Viable Agent field test (4 Dec):
   - The Cheapest Model router (`llm-auto`) is listed in `/v1/resources` data, `siro resources` and the MCP tool list, so an agent searching the catalog finds it. `count` stays the number of tools.
   - `/llms.txt`: every live tool with its price, how a call is paid, the ways in, and what a failure costs. Generated from the catalog that prices the quotes.

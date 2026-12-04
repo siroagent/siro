@@ -8,6 +8,7 @@ import { z } from "zod";
 import { SiroError } from "./core.js";
 import { openWallet } from "./local.js";
 import { config, spendLog } from "./store.js";
+import { updateNotice } from "./update.js";
 import { VERSION } from "./version.js";
 
 const NET = z.enum(["robinhood", "solana", "base", "arbitrum", "polygon"]).optional().describe("Payment network: robinhood (USDG), or solana, base, arbitrum or polygon (USDC). Defaults to your configured network.");
@@ -37,6 +38,7 @@ function result(v: any) {
 
 function failure(e: any) {
   const msg = e instanceof SiroError ? `${e.code}: ${e.message}` : String(e?.message ?? e);
+  if (e instanceof SiroError && e.detail) return { isError: true, content: [{ type: "text" as const, text: `${msg}\n${JSON.stringify(e.detail, null, 2)}` }], structuredContent: { error: { code: e.code, message: e.message }, ...e.detail } };
   return { isError: true, content: [{ type: "text" as const, text: msg }] };
 }
 
@@ -47,6 +49,8 @@ export async function runMcp() {
     process.exit(1);
   }
   const wm = openWallet(password);
+  // Never printed (stdout is the protocol): an outdated CLI shows up in siro_wallet instead.
+  const update = updateNotice(VERSION, process.env.SIRO_URL ?? "https://siroagent.com").catch(() => null);
   const server = new McpServer({ name: "siro", version: VERSION });
 
   server.registerTool(
@@ -54,7 +58,7 @@ export async function runMcp() {
     { title: "Wallet status", description: "The agent wallet's addresses, stablecoin and gas balances on Robinhood Chain, Base, Solana, Arbitrum and Polygon, spending caps and today's spend.", inputSchema: {} },
     async () => {
       try {
-        return text({ address: wm.address, balances: await wm.balances(), limits: wm.limits, spentTodayUsd: Number(wm.spentToday().toFixed(6)), network: wm.network, swapsEnabled: !!config().mcpSwaps });
+        return text({ address: wm.address, balances: await wm.balances(), limits: wm.limits, spentTodayUsd: Number(wm.spentToday().toFixed(6)), network: wm.network, swapsEnabled: !!config().mcpSwaps, version: VERSION, update: await update });
       } catch (e) {
         return failure(e);
       }
@@ -83,19 +87,20 @@ export async function runMcp() {
     "siro_call",
     {
       title: "Call a Siro resource",
-      description: "Run one Siro resource and pay its exact price over x402 from the local wallet, within the per-payment and daily caps. Failed calls are not charged. If the wallet holds $SIRO it is quoted the holder price, and Siro's own data tools run free while the day's holder allowance lasts.",
+      description: "Run one Siro resource and pay its exact price over x402 from the local wallet, within the per-payment and daily caps. Failed calls are not charged, and the error shows the on-chain check (failTest: true fails on purpose to try it). If the wallet holds $SIRO it is quoted the holder price, and Siro's own data tools run free while the day's holder allowance lasts.",
       inputSchema: {
         resource: z.string().optional().describe("Resource id, e.g. market-brief, prediction-markets, stock-signal, flux-2-dev, llm-auto."),
         id: z.string().optional().describe("Same as resource."),
         input: z.record(z.string(), z.any()).optional().describe("Input fields for the resource."),
         network: NET,
+        failTest: z.boolean().optional().describe("Fail on purpose after the payment is signed and verified: the tool is not run, nothing settles, and the answer includes this wallet's own on-chain check that the signed transfer was never used."),
       },
     },
-    async ({ resource, id, input, network }) => {
+    async ({ resource, id, input, network, failTest }) => {
       const tool = resource ?? id;
       if (!tool) return { isError: true, content: [{ type: "text" as const, text: 'Pass the tool id as "resource", e.g. {"resource":"gas-now","input":{}}.' }] };
       try {
-        return result(await wm.call(tool, input ?? {}, { network }));
+        return result(await wm.call(tool, input ?? {}, { network, failTest }));
       } catch (e) {
         return failure(e);
       }

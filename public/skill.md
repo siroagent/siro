@@ -26,7 +26,7 @@ For text, prefer the `llm-auto` tool: give it `prompt`, a `tier` (`fast`, `balan
 - Never ask the user for the wallet password and never put it in a command, a file or the chat. The local server reads it from the `SIRO_PASSWORD` environment variable, which the user sets themselves.
 - Do not raise caps (`siro limits`), turn on MCP swaps or run `siro_swap` unless the user asked for that in their own words.
 - Say the price before a call above $0.05, and stop if the user has not asked for that tool.
-- A failed call is not charged, even after you signed: Siro settles only once the tool returned a result, and otherwise releases the signed authorization, so nothing moves on-chain and there is nothing to refund. If a call fails, report the error; do not retry it in a loop.
+- A failed call is not charged, even after you signed: Siro settles only once the tool returned a result, and otherwise releases the signed authorization, so nothing moves on-chain and there is nothing to refund. The error carries `notCharged` with what to check on-chain (`authorizationState(from, nonce)` on the token stays false). To test this path, send `x-siro-fail-test: 1` (CLI: `--fail-test`, MCP: `failTest: true`): Siro verifies the payment, then fails on purpose. If a call fails, report the error; do not retry it in a loop.
 
 ## Setup
 
@@ -51,7 +51,7 @@ Installed as a skill only (`npx skills add siroagent/siro`, or read from https:/
 
 In every case `SIRO_PASSWORD` comes from the environment the client starts in. Never write the password itself into a config file.
 
-Without any server, `npx -y --package=https://siroagent.com/cli/siroagent-0.1.6.tgz siro resources <words>` still lists tools and prices, with no wallet.
+Without any server, `npx -y --package=https://siroagent.com/cli/siroagent-0.1.7.tgz siro resources <words>` still lists tools and prices, with no wallet.
 
 ## $SIRO holders
 

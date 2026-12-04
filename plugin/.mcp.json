@@ -6,7 +6,7 @@
     },
     "siro": {
       "command": "npx",
-      "args": ["-y", "--package=https://siroagent.com/cli/siroagent-0.1.6.tgz", "siro", "mcp"],
+      "args": ["-y", "--package=https://siroagent.com/cli/siroagent-0.1.7.tgz", "siro", "mcp"],
       "env": { "SIRO_PASSWORD": "${SIRO_PASSWORD}" }
     }
   }

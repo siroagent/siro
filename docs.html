@@ -294,7 +294,9 @@ console.log(out.result, out.receipt?.tx);</code></pre>
           <div><dt>502 <code>model_failed</code>, <code>empty_answer</code>, <code>no_price</code>, <code>resource_failed</code>, <code>*_unavailable</code></dt><dd>Something upstream failed. Not charged.</dd></div>
           <div><dt>503 <code>payments_not_configured</code>, <code>not_live</code></dt><dd>Payments, or this tool, are not switched on. Not charged.</dd></div>
           <div><dt>504 <code>render_timeout</code></dt><dd>The model took too long and the job was cancelled. Not charged.</dd></div>
+          <div><dt>502 <code>test_failure</code></dt><dd>You sent <code class="inline">x-siro-fail-test: 1</code> with a signed payment: Siro verified it, then failed on purpose without running the tool. Not charged.</dd></div>
         </dl>
+        <p>A call that fails after you signed also returns <code class="inline">notCharged</code>, so you can check that yourself instead of taking our word. On EVM it gives <code class="inline">token</code>, <code class="inline">from</code>, <code class="inline">nonce</code> and <code class="inline">validBefore</code>: <code class="inline">authorizationState(from, nonce)</code> on that token returns <code class="inline">false</code> while the signed transfer is unused, and after <code class="inline">validBefore</code> it can never be used. On Solana the signed transaction was never broadcast. To try it, send any paid call with <code class="inline">x-siro-fail-test: 1</code>, or run <code class="inline">siro call gas-now --fail-test</code>, which also reads <code class="inline">authorizationState</code> from the chain for you. On MCP, pass <code class="inline">failTest: true</code> to <code class="inline">siro_call</code>.</p>
       </section>
 
       <section id="privacy" class="doc">

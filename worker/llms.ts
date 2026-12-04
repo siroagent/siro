@@ -24,6 +24,8 @@ export function llmsTxt(env: Env, origin: string): string {
     "",
     "- Bad input is refused before any payment: no quote, no charge.",
     "- If the tool fails after you signed, the payment is not settled. Nothing moves on-chain, the signed authorization is released, and the error says \"You were not charged.\" Sign a new payment to try again; there is nothing to refund.",
+    "- That error also carries notCharged, so you can check it yourself: on EVM, authorizationState(from, nonce) on the token stays false (the signed transfer was never used), and after validBefore it can never be used. On Solana the signed transaction was never broadcast.",
+    `- To test this path on purpose, send a signed call with the header x-siro-fail-test: 1. Siro verifies the payment, then fails without running the tool (502 test_failure). CLI: siro call gas-now --fail-test, which reads authorizationState from the chain for you. MCP: siro_call with failTest: true.`,
     "- A broadcast that is not confirmed yet comes back with the result and a receipt marked pending.",
     "",
     "## Ways in",

@@ -20,7 +20,7 @@ body:
     id: where
     attributes:
       label: Where
-      placeholder: siroagent.com Ask, CLI 0.1.6 on macOS, MCP via siro mcp
+      placeholder: siroagent.com Ask, CLI 0.1.7 on macOS, MCP via siro mcp
     validations:
       required: true
   - type: input

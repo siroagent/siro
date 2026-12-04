@@ -49,13 +49,14 @@ const TOOLS: Tool[] = [
     name: "siro_call",
     title: "Run a paid tool (x402)",
     description:
-      'Runs one Siro resource and pays its exact USD price over x402, in USDG on Robinhood Chain or USDC on Solana, Base, Arbitrum or Polygon. Send a signed x402 v2 PaymentPayload in params._meta["x402/payment"]; without it the tool returns isError with the payment requirements (price, networks, payTo) to sign. The work runs before the payment settles, so failed calls are never charged; a successful call returns the result plus a receipt with the transaction hash in _meta["x402/payment-response"]. Agents without an x402 wallet can use the Siro CLI (`siro mcp`), which pays automatically within spending caps.',
+      'Runs one Siro resource and pays its exact USD price over x402, in USDG on Robinhood Chain or USDC on Solana, Base, Arbitrum or Polygon. Send a signed x402 v2 PaymentPayload in params._meta["x402/payment"]; without it the tool returns isError with the payment requirements (price, networks, payTo) to sign. The work runs before the payment settles, so failed calls are never charged (a failure carries notCharged: what to check on-chain; failTest: true fails on purpose to try it); a successful call returns the result plus a receipt with the transaction hash in _meta["x402/payment-response"]. Agents without an x402 wallet can use the Siro CLI (`siro mcp`), which pays automatically within spending caps.',
     inputSchema: {
       type: "object",
       properties: {
         resource: { type: "string", description: "Resource id from siro_resources, e.g. \"gas-now\". \"id\" is accepted too." },
         id: { type: "string", description: "Same as resource." },
         input: { type: "object", description: "Input object matching the resource's schema from siro_resource_schema, e.g. {\"network\":\"base\"}." },
+        failTest: { type: "boolean", description: "Fail on purpose after the payment is verified: the tool is not run, nothing settles, and the answer says how to check on-chain that no money moved. Use it to test the not-charged path." },
       },
     },
     annotations: { readOnlyHint: false, openWorldHint: true },
@@ -145,6 +146,7 @@ async function callTool(env: Env, name: string, args: Args, meta: Args | undefin
       const payment = meta?.["x402/payment"];
       const headers: Record<string, string> = { "content-type": "application/json" };
       if (payment) headers["payment-signature"] = typeof payment === "string" ? payment : b64(JSON.stringify(payment));
+      if (args.failTest === true) headers["x-siro-fail-test"] = "1";
       const res = await api.request(`${SITE}/v1/${r.id}`, { method: "POST", headers, body: JSON.stringify(args.input ?? {}) }, env);
       const body: any = await res.json().catch(() => ({}));
       if (res.status === 402) {
@@ -152,6 +154,8 @@ async function callTool(env: Env, name: string, args: Args, meta: Args | undefin
         const required = body.accepts?.length ? body : { ...body, hint: "Sign a new payment for the requirements returned without _meta." };
         return { isError: true, content: text({ payment_required: true, price: formatPrice(r.price), ...required }), structuredContent: required, _meta: { "x402/error": required } };
       }
+      // A failure after the payment was signed carries notCharged: what the payer can check on-chain.
+      if (!res.ok && body?.notCharged) return { isError: true, content: text(body), structuredContent: body };
       if (!res.ok) return toolError(body?.error?.code ?? "failed", body?.error?.message ?? `HTTP ${res.status}`);
       return { content: text(body.result), structuredContent: body, _meta: { "x402/payment-response": body.receipt } };
     }

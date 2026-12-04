@@ -13,6 +13,8 @@ describe("/llms.txt", () => {
 
   it("says what a failure after signing costs", () => {
     expect(txt).toContain("If the tool fails after you signed, the payment is not settled");
+    expect(txt).toContain("x-siro-fail-test: 1");
+    expect(txt).toContain("authorizationState(from, nonce)");
   });
 });
 
