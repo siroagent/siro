@@ -75,8 +75,10 @@ const liveNetworks = async (env: Env) => (await allRequirements(env, 1000n)).map
 v1.get("/resources", async (c) => {
   c.header("Cache-Control", "public, max-age=300");
   const d = describe(c.env, new URL(c.req.url).origin, await liveNetworks(c.env));
-  // The router is listed apart: it is not a tool of its own but picks one of the language models above.
-  return c.json({ data: RESOURCES.map(d), count: RESOURCES.length, routers: [{ ...d(ROUTER), priceFrom: true }] });
+  // The router is listed last in data, so an agent searching the catalog finds it. It is not a tool of its own but
+  // picks one of the language models above, so count stays the number of tools; routers keeps the older shape.
+  const router = { ...d(ROUTER), priceFrom: true, router: true };
+  return c.json({ data: [...RESOURCES.map(d), router], count: RESOURCES.length, routers: [router] });
 });
 
 v1.get("/resources/:id", async (c) => {
