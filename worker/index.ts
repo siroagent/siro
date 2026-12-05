@@ -250,7 +250,7 @@ app.get("/.well-known/mcp/server-card.json", (c) => {
 });
 
 // Clean URLs for the multi-page site.
-const PAGES: Record<string, string> = { "/ask": "/ask.html", "/budget": "/budget.html", "/tools": "/tools.html", "/activity": "/activity.html", "/docs": "/docs.html", "/shipped": "/shipped.html", "/siro": "/siro.html", "/guides/memoria": "/guide-memoria.html", "/sell": "/sell.html", "/privacy": "/privacy.html" };
+const PAGES: Record<string, string> = { "/ask": "/ask.html", "/budget": "/budget.html", "/tools": "/tools.html", "/activity": "/activity.html", "/docs": "/docs.html", "/roadmap": "/shipped.html", "/siro": "/siro.html", "/guides/memoria": "/guide-memoria.html", "/sell": "/sell.html", "/privacy": "/privacy.html" };
 for (const [path, file] of Object.entries(PAGES)) {
   app.get(path, (c) => c.env.ASSETS.fetch(new URL(file, c.req.url)));
 }
@@ -264,8 +264,8 @@ app.get("/tools/:id", async (c) => {
 app.get("/sell/:id", (c) => c.env.ASSETS.fetch(new URL("/sell.html", c.req.url)));
 
 // The pages were renamed on 15 Nov 2026 (App → Ask, Wallet → Budget, Resources → Tools, Ledger → Activity,
-// Roadmap → Shipped). Old links keep working: path rewritten, query kept, the browser keeps any #anchor.
-const MOVED: Record<string, string> = { "/app": "/ask", "/wallet": "/budget", "/resources": "/tools", "/ledger": "/activity", "/roadmap": "/shipped" };
+// Roadmap → Shipped, and back to Roadmap on 5 Dec 2026). Old links keep working: path rewritten, query kept, the browser keeps any #anchor.
+const MOVED: Record<string, string> = { "/app": "/ask", "/wallet": "/budget", "/resources": "/tools", "/ledger": "/activity", "/shipped": "/roadmap" };
 // Exact prefixes only: a pattern route here once matched /img/05-wallet-plate.webp and looped.
 const moveTo = (c: Context, from: string, to: string) => {
   const url = new URL(c.req.url);

@@ -1,6 +1,6 @@
 # Roadmap
 
-What is live today is in the [README](README.md) and the [changelog](CHANGELOG.md). This page lists what comes next; each item is tracked in an issue.
+What is live today is in the [README](README.md) and the [changelog](CHANGELOG.md). The site keeps a dated version, with what is being worked on now, at [siroagent.com/roadmap](https://siroagent.com/roadmap). This page lists what comes next; each item is tracked in an issue.
 
 ## Holder pricing everywhere
 

@@ -1,5 +1,5 @@
-/* Shipped: what is live, dated by the day it went live, then what comes next without dates. Two tables
-   on the bench; the double rail between them is the boundary between live and not live yet. */
+/* Roadmap: what is live, dated by the day it went live, then what is being worked on now and what comes
+   next, without dates. Three tables on the bench; the double rails between them mark the boundaries. */
 
 .ship__head {
   row-gap: 16px;
@@ -40,7 +40,7 @@
 .ship__table code {
   overflow-wrap: anywhere;
 }
-/* Arriving from /shipped#sell-a-tool: the row you were sent to sits on paper. It is the first row under a
+/* Arriving from /roadmap#sell-a-tool: the row you were sent to sits on paper. It is the first row under a
    sticky header, so it stops one header height lower or the header would cover it. */
 .ship__table tr:target td {
   background: var(--paper);
@@ -51,6 +51,9 @@
 
 .ship__rails {
   margin: 56px 0;
+}
+.ship__h {
+  margin-bottom: 12px;
 }
 .ship__next h2 {
   margin-bottom: 12px;
