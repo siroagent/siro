@@ -4,7 +4,7 @@ import { llmsTxt } from "../worker/llms";
 import { normalizeMarket } from "../worker/markets";
 
 describe("/llms.txt", () => {
-  const txt = llmsTxt({ REPLICATE_API_TOKEN: "x" } as unknown as Env, "https://siroagent.com");
+  const txt = llmsTxt({ REPLICATE_API_TOKEN: "x", OCTIO_API_KEY: "x" } as unknown as Env, "https://siroagent.com");
 
   it("lists every live tool and the router with its price", () => {
     for (const r of [...RESOURCES, ROUTER]) expect(txt, r.id).toContain(`- ${r.id} (`);

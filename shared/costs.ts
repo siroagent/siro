@@ -79,6 +79,13 @@ export const RATES: Record<string, Rate> = {
   "@cf/deepgram/aura-2-en": { perKChars: 0.03 },
   "@cf/myshell-ai/melotts": { perSecond: 0.0002 / 60, fallback: 0.002 }, // per audio minute; no length reported: the price
   "@cf/openai/whisper-large-v3-turbo": { perSecond: 0.0005 / 60, fallback: 0.01 }, // per audio minute
+
+  // ---- Octio: CREDIT per successful call (www.octio.xyz/openapi.json, read 5 Dec 2026). Counted 1:1 as USD; CREDIT
+  // bought at about $0.51 on 5 Dec, so this overstates the cost rather than understating it. ----
+  "octio/markets-indicator": { perCall: 0.001 },
+  "octio/options-summary": { perCall: 0.002 },
+  "octio/options-expected-move": { perCall: 0.002 },
+  "octio/stocks-insiders": { perCall: 0.003 },
 };
 
 /** USD for one model call, or null when the model has no rate or the usage it is priced by is missing. */

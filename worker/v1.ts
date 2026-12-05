@@ -60,7 +60,7 @@ const describe = (env: Env, origin: string, networks: string[]) => (r: (typeof R
   summary: r.summary,
   provider: r.provider,
   // Where the work runs: the maker above made the model, this host runs it. "Siro" means Siro's own chain or market reads.
-  host: r.via === "replicate" ? "Replicate" : r.provider === "Workers AI" ? "Cloudflare Workers AI" : "Siro",
+  host: r.via === "replicate" ? "Replicate" : r.via === "octio" ? "Octio" : r.provider === "Workers AI" ? "Cloudflare Workers AI" : "Siro",
   method: "POST",
   url: `${origin}/v1/${r.id}`,
   x402Version: 2,

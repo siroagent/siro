@@ -6,6 +6,7 @@ import { Fail } from "./fail";
 import { findMarket, normalizeMarket, predictionMarkets, priceHistory, stockQuote, stockTokens } from "./markets";
 import { addressOf, contractCheck, gasNow, networkOf, poolList, readToken, tokenMarket, walletBalances } from "./onchain";
 import { premiumReady, runPremium } from "./premium";
+import { runOctio } from "./octio";
 import { meterOf } from "./meter";
 import { PickError, RETRY_DAILY_UNITS, checkAnswer, pickModel, pickSummary, readCheck, retryLadder, type Check, type Pick } from "../shared/router";
 import { toUnits } from "../shared/catalog";
@@ -250,6 +251,7 @@ async function runRouter(env: Env, input: Input): Promise<unknown> {
 
 export async function execute(env: Env, r: Resource, input: Input): Promise<unknown> {
   if (r.id === "llm-auto") return runRouter(env, input);
+  if (r.via === "octio") return runOctio(env, r, input);
   if (r.via) return runPremium(env, r, input);
 
   if (r.category === "llm") {
