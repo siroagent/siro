@@ -6,8 +6,8 @@ import { meterOf } from "./meter";
 import type { Input } from "./run";
 import { RESULT_TTL_SECONDS } from "../shared/privacy";
 
-/** A premium resource is offered only once the Replicate token is set. */
-export const premiumReady = (env: Env, r: Resource) => (r.via === "replicate" ? !!env.REPLICATE_API_TOKEN : true);
+/** A resource with a paid upstream is offered only once that upstream's key is set. */
+export const premiumReady = (env: Env, r: Resource) => (r.via === "replicate" ? !!env.REPLICATE_API_TOKEN : r.via === "octio" ? !!env.OCTIO_API_KEY : true);
 
 /** Longest a job may run before we give up. Slow jobs must finish inside the payment window (300 s)
  *  with room left to settle; quick ones inside the 120 s window. */

@@ -31,6 +31,8 @@ interface Env {
   MEDIA?: R2Bucket;
   /** Secret, optional: Replicate API token. Premium LLM, image, video and audio resources are offered only when set. */
   REPLICATE_API_TOKEN?: string;
+  /** Secret, optional: Octio API key (prepaid CREDIT). The Octio market data tools are offered only when set. */
+  OCTIO_API_KEY?: string;
   /** .dev.vars only: lets localhost run resources without paying (header x-dev-free: 1). */
   DEV_FREE?: string;
 }

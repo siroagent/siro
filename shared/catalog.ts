@@ -2,7 +2,7 @@
 // Tools page, the docs, and the tools the agent in Ask can call.
 // Prices are in USD and settle 1:1 in USDG (Robinhood Chain) or USDC (Base).
 
-export type Category = "llm" | "image" | "video" | "audio" | "vision" | "web" | "onchain" | "stocks" | "prediction" | "content";
+export type Category = "llm" | "image" | "video" | "audio" | "vision" | "web" | "onchain" | "stocks" | "markets" | "prediction" | "content";
 
 export type Field = {
   name: string;
@@ -26,7 +26,7 @@ export type Resource = {
   returns: string;
   fields: Field[];
   /** Paid upstream that runs it. Absent = Workers AI or Siro's own code. */
-  via?: "replicate";
+  via?: "replicate" | "octio";
   /** Fixed request fields sent upstream (resolution, duration, quality), so the price stays fixed. */
   params?: Record<string, unknown>;
   /** How the upstream takes a shape: an aspect_ratio string, a "WxH" size, or width + height. */
@@ -52,6 +52,7 @@ export const CATEGORIES: Record<Category, string> = {
   web: "Web",
   onchain: "On-chain data",
   stocks: "Tokenized stocks",
+  markets: "Market data",
   prediction: "Prediction markets",
   content: "Content",
 };
@@ -495,6 +496,74 @@ export const RESOURCES: Resource[] = [
     returns: "{ stock, reference, dex, premiumPct, signal: { stance, summary, risks[] } }",
     fields: [{ name: "symbol", type: "string", required: true, description: "Ticker (TSLA) or token address.", max: 64, example: "TSLA" }],
     tags: ["stocks", "signal", "tsla", "nvda", "premium", "tokenized", "trading"],
+  },
+
+  // Market data (Octio). Prices come from Hyperliquid perpetuals and Deribit options, paid from Siro's CREDIT balance.
+  {
+    id: "market-indicator",
+    name: "Market Indicator",
+    category: "markets",
+    price: "0.005",
+    summary: "RSI, MACD, EMA, SMA, Bollinger bands, ATR or stochastic for crypto, US stocks, indexes and commodities, 15m to 1w. Prices are Hyperliquid perpetuals, not exchange quotes.",
+    provider: "Siro · Octio",
+    via: "octio",
+    model: "octio/markets-indicator",
+    returns: "{ symbol, interval, indicator, settings, outputs[], values[], latest, source, stale }",
+    fields: [
+      { name: "symbol", type: "enum", required: true, description: "Market.", options: ["BTC", "ETH", "SOL", "XRP", "HYPE", "BNB", "DOGE", "NVDA", "AAPL", "MSFT", "GOOGL", "AMZN", "META", "TSLA", "AMD", "MU", "COIN", "MSTR", "HOOD", "PLTR", "SP500", "XYZ100", "GOLD", "SILVER", "CL", "BRENTOIL"], example: "BTC" },
+      { name: "indicator", type: "enum", required: true, description: "rsi, ema, sma, macd (12/26/9), bbands, atr or stoch.", options: ["rsi", "ema", "sma", "macd", "bbands", "atr", "stoch"], example: "rsi" },
+      { name: "interval", type: "enum", description: "Candle interval, 4h by default.", options: ["15m", "1h", "4h", "1d", "1w"], example: "4h" },
+      { name: "period", type: "number", description: "Look-back length (rsi 14, ema/sma 20 by default).", max: 200, example: 14 },
+      { name: "limit", type: "number", description: "How many values, newest last. 1 by default, 200 at most.", max: 200, example: 1 },
+    ],
+    tags: ["rsi", "macd", "ema", "bollinger", "technical analysis", "indicator", "crypto", "stocks", "trading"],
+  },
+  {
+    id: "options-summary",
+    name: "Options Summary",
+    category: "markets",
+    price: "0.01",
+    summary: "Crypto options at a glance: DVOL, open interest, put/call ratios, and per expiry the ATM IV, 25-delta skew and max pain. Deribit data.",
+    provider: "Siro · Octio",
+    via: "octio",
+    model: "octio/options-summary",
+    returns: "{ underlying, index_price, dvol, totals, term_structure[] }",
+    fields: [{ name: "underlying", type: "enum", required: true, description: "Coin.", options: ["BTC", "ETH", "SOL", "XRP", "AVAX", "TRX", "HYPE"], example: "BTC" }],
+    tags: ["options", "implied volatility", "iv", "put call", "max pain", "deribit", "crypto", "trading"],
+  },
+  {
+    id: "options-expected-move",
+    name: "Options Expected Move",
+    category: "markets",
+    price: "0.01",
+    summary: "How far the options market expects a coin to move by each expiry, from the ATM straddle and implied volatility, with the price range. Deribit data.",
+    provider: "Siro · Octio",
+    via: "octio",
+    model: "octio/options-expected-move",
+    returns: "{ underlying, index_price, rows[]: { expiry, straddle_pct, straddle_range, iv_move_pct, iv_range } }",
+    fields: [
+      { name: "underlying", type: "enum", required: true, description: "Coin.", options: ["BTC", "ETH", "SOL", "XRP", "AVAX", "TRX", "HYPE"], example: "ETH" },
+      { name: "expiries", type: "number", description: "How many expiries, nearest first. 8 by default, 30 at most.", max: 30, example: 3 },
+    ],
+    tags: ["options", "expected move", "straddle", "volatility", "range", "crypto", "trading"],
+  },
+  {
+    id: "stock-insiders",
+    name: "Stock Insiders",
+    category: "markets",
+    price: "0.01",
+    summary: "Insider buys and sells from SEC Form 4 filings for 13 large US stocks, with totals and whether a 10b5-1 plan was used.",
+    provider: "Siro · Octio · SEC",
+    via: "octio",
+    model: "octio/stocks-insiders",
+    returns: "{ symbol, company, window, summary: { buys, sells, value_bought_usd, value_sold_usd, any_10b5_1 }, trades[] }",
+    fields: [
+      { name: "symbol", type: "enum", required: true, description: "Stock.", options: ["NVDA", "AAPL", "MSFT", "GOOGL", "AMZN", "META", "TSLA", "AMD", "MU", "COIN", "MSTR", "HOOD", "PLTR"], example: "NVDA" },
+      { name: "type", type: "enum", description: "buy, sell or all (default).", options: ["buy", "sell", "all"], example: "all" },
+      { name: "days", type: "number", description: "Filings from the last this many days. 90 by default, 365 at most.", max: 365, example: 30 },
+      { name: "limit", type: "number", description: "How many trades, newest first. 25 by default, 100 at most.", max: 100, example: 10 },
+    ],
+    tags: ["insiders", "form 4", "sec", "insider trading", "stocks", "nvda", "tsla"],
   },
 
   // Prediction markets (Polymarket)
