@@ -57,7 +57,6 @@ export const RATES: Record<string, Rate> = {
 
   // ---- Workers AI: language models (per million tokens) ----
   "@cf/moonshotai/kimi-k2.6": { inPerM: 0.95, outPerM: 4 },
-  "@cf/deepseek-ai/deepseek-v4-pro-0813": { inPerM: 1.32, outPerM: 3.96 },
   "@cf/zai-org/glm-5.3": { inPerM: 1.4, outPerM: 4.4 },
   "@cf/qwen/qwen3.8-27b": { inPerM: 0.45, outPerM: 3.2 },
   "@cf/nvidia/nemotron-3-120b-a12b": { inPerM: 0.5, outPerM: 1.5 },

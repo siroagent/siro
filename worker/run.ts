@@ -136,6 +136,8 @@ const MODEL_OPTS: Record<string, Record<string, unknown>> = {
   "@cf/zai-org/glm-5.3": { reasoning_effort: "low" },
   "@cf/google/gemma-4-26b-a4b-it": { chat_template_kwargs: { enable_thinking: false } },
   "@cf/openai/gpt-oss-120b": { reasoning_effort: "low" },
+  // V4.1 Flash thinks until max_tokens runs out (even at "low"), leaving an empty answer.
+  "@cf/deepseek-ai/deepseek-v4.1-flash-1017": { reasoning_effort: "none" },
 };
 
 async function chat(env: Env, model: string, system: string | undefined, prompt: string, maxTokens = 1024) {
