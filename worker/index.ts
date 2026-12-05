@@ -72,6 +72,7 @@ api.get("/stats", async (c) => {
     resultsShown: shown?.n ?? 0,
     proofs: "/api/proofs",
     failures: "/api/failures",
+    burns: "/api/burns",
   });
 });
 
@@ -247,6 +248,12 @@ app.get("/.well-known/mcp/server-card.json", (c) => {
   c.header("Access-Control-Allow-Origin", "*");
   c.header("Cache-Control", "public, max-age=3600");
   return c.json(serverCard());
+});
+
+// The weekly buyback, burn and usage rebate (tools/buyback.mjs writes public/burns.json, checked on-chain).
+app.get("/api/burns", async (c) => {
+  const res = await c.env.ASSETS.fetch(new URL("/burns.json", c.req.url));
+  return new Response(res.body, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", "access-control-allow-origin": "*" } });
 });
 
 // Clean URLs for the multi-page site.

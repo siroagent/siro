@@ -74,6 +74,24 @@ siro holder</code></pre>
 
     <div class="rails tok-page__rails" aria-hidden="true"></div>
 
+    <section class="tok-page__sec" aria-labelledby="burn-h">
+      <h2 id="burn-h">Buyback, burn and usage rebate</h2>
+      <p class="tok-page__p">Every Sunday, half of what wallets outside the team paid for Siro's tools buys $SIRO on the market. 60% of it is burned. 40% goes back to the wallets that paid, in proportion to what each paid: 20% of every payment comes back in $SIRO. Holding earns nothing here; paying for a call does.</p>
+      <dl class="tok-page__facts burn__facts">
+        <div><dt>When</dt><dd>Sundays, 15:00 UTC. The owner signs the swap, the burn and each rebate from the treasury; a script checks every transaction on Robinhood Chain before it is listed.</dd></div>
+        <div><dt>Counted</dt><dd>Paid calls from 4 December 2026, read from the public <a href="/activity">ledger</a>. Team wallets, wallets Siro funded and seller listings are left out. Rebates under $0.01 wait for a later run.</dd></div>
+        <div><dt>Burned to</dt><dd><span class="tok-page__ca">0x000000000000000000000000000000000000dEaD</span></dd></div>
+      </dl>
+      <h3 class="burn__h">Runs</h3>
+      <div class="burn__runs" id="burn-runs" aria-live="polite">
+        <p class="tok-page__p small">No run yet. The first is on Sunday 6 December 2026 at 15:00 UTC and covers paid calls since 4 December.</p>
+      </div>
+      <figure class="tok-page__code">
+<pre class="code" tabindex="0" aria-label="Read every run"><code><span class="c"># every run: what was bought, burned and sent back, with transactions</span>
+curl https://siroagent.com/api/burns</code></pre>
+      </figure>
+    </section>
+
     <section class="tok-page__sec" aria-labelledby="log-h">
       <h2 id="log-h">Dated</h2>
       <table class="table ship__table">
@@ -85,6 +103,7 @@ siro holder</code></pre>
           <tr><td><time datetime="2026-11-27">27 Nov 2026</time></td><td><p>CLI 0.1.3: <span class="mono">siro holder</span>, the holder price in <span class="mono">siro call</span>, and <span class="mono">siro_holder</span> in the local MCP server.</p></td></tr>
           <tr><td><time datetime="2026-11-30">30 Nov 2026</time></td><td><p>Siro ran its own Contract Check on $SIRO: no owner function, no proxy.</p></td></tr>
           <tr><td><time datetime="2026-12-01">1 Dec 2026</time></td><td><p>This page, and the official links in <span class="mono">/.well-known/siro-token.json</span>.</p></td></tr>
+          <tr><td><time datetime="2026-12-05">5 Dec 2026</time></td><td><p>Weekly buyback, burn and usage rebate, counted from 4 December, with every run at <span class="mono">GET /api/burns</span>.</p></td></tr>
         </tbody>
       </table>
     </section>
@@ -103,7 +122,7 @@ siro holder</code></pre>
 
     <section class="tok-page__sec tok-page__not" aria-labelledby="not-h">
       <h2 id="not-h">What this page does not say</h2>
-      <p class="tok-page__p">No price, no targets, no yield and no promised buybacks. $SIRO is never spent or locked to use Siro. It lowers the price of the tools and nothing more.</p>
+      <p class="tok-page__p">No price, no targets and no yield. The buyback follows a fixed rule from what agents pay, and the rebate goes only to wallets that paid for calls, never to wallets for holding. $SIRO is never spent or locked to use Siro.</p>
     </section>
   </div>
 </main>

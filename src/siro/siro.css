@@ -130,3 +130,22 @@
     margin: 40px 0;
   }
 }
+
+/* Buyback: the rule as facts, then the runs. The table scrolls sideways on phones rather than squeezing
+   transaction hashes. */
+.burn__facts {
+  margin-top: 24px;
+}
+.burn__h {
+  margin: 32px 0 12px;
+}
+.burn__scroll {
+  overflow-x: auto;
+}
+.burn__table {
+  min-width: 560px;
+}
+.burn__table td,
+.burn__table th {
+  white-space: nowrap;
+}

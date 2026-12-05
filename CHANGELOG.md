@@ -4,6 +4,7 @@ Dates are UTC.
 
 ## 2026-12-05
 
+- Weekly buyback, burn and usage rebate of $SIRO, every Sunday at 15:00 UTC, counted from 4 December: half of what wallets outside the team paid for Siro's tools buys $SIRO; 60% is burned and 40% goes back to the wallets that paid, in proportion to what each paid (20% of every payment, in $SIRO). The rule is `tools/buyback-core.mjs` (tested); `tools/buyback.mjs` plans each run and checks every transaction on Robinhood Chain before it is listed at `/api/burns` and on `/siro`.
 - `/roadmap`: what is live (dated, now through 4 Dec), what is being worked on now, and Chapter two. It replaces `/shipped`, which redirects there; the menu and footer say Roadmap.
 
 ## 2026-12-04

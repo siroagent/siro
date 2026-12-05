@@ -1,0 +1,122 @@
+#!/usr/bin/env node
+// Weekly buyback, burn and usage rebate of $SIRO, every Sunday at 15:00 UTC. The rule is in tools/buyback-core.mjs.
+// Nothing here signs or sends: the owner swaps, burns and sends the rebates from the treasury, and this script
+// checks each transaction on Robinhood Chain before writing it to public/burns.json (served at /api/burns).
+//
+//   node tools/buyback.mjs plan                  USD to buy, burn and rebate since the last run; saves it as pending
+//   node tools/buyback.mjs split <siroBought>    after the swap: how much $SIRO to burn and to send each payer
+//   node tools/buyback.mjs record <buyTx> <burnTx> [rebateTx ...]   check all of them, then append the run
+import { readFileSync, writeFileSync } from "node:fs";
+import { countable, planRun, splitSiro } from "./buyback-core.mjs";
+
+const SITE = "https://siroagent.com";
+const RPC = "https://robinhood.drpc.org";
+const SIRO = "0x4471866fee3309c542386ff2a2ffa755e8298497";
+const DEAD = "0x000000000000000000000000000000000000dead";
+const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+const BOOK = new URL("../public/burns.json", import.meta.url);
+
+const book = () => JSON.parse(readFileSync(BOOK, "utf8"));
+const save = (b) => writeFileSync(BOOK, JSON.stringify(b, null, 2) + "\n");
+const fmt = (wei) => (Number(wei / 10n ** 12n) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 });
+const toWei = (siro) => {
+  const [i, f = ""] = String(siro).replace(/,/g, "").split(".");
+  return BigInt(i) * 10n ** 18n + BigInt((f + "0".repeat(18)).slice(0, 18) || "0");
+};
+
+async function ledgerRows() {
+  const rows = [];
+  let before = "";
+  for (;;) {
+    const d = await (await fetch(`${SITE}/api/ledger?limit=500${before}`)).json();
+    rows.push(...d.rows);
+    if (d.rows.length < 500) return rows;
+    before = `&before=${d.rows.at(-1).at}`;
+  }
+}
+
+async function plan() {
+  const b = book();
+  const last = b.runs.at(-1);
+  const lastId = last?.toId ?? b.startAfterId;
+  const ids = new Set((await (await fetch(`${SITE}/v1/resources`)).json()).data.map((r) => r.id));
+  ids.add("llm-auto");
+  const rows = countable(await ledgerRows(), ids, lastId);
+  const p = planRun(rows, last?.carryOut ?? {});
+  const toId = Math.max(lastId, ...rows.map((r) => r.id));
+  b.pending = { fromId: lastId + 1, toId, ...p };
+  save(b);
+  console.log(`Ledger ids ${lastId + 1}..${toId}: ${p.calls} calls outside the team, revenue $${p.revenueUsd.toFixed(4)}`);
+  console.log(`Buy $${p.buyUsd.toFixed(4)} of $SIRO: burn $${p.burnUsd.toFixed(4)}, rebates $${p.rebateUsd.toFixed(4)} to ${p.rebates.length} wallets`);
+  for (const r of p.rebates) console.log(`  ${r.payer}  paid $${r.paidUsd.toFixed(4)}  rebate $${r.rebateUsd.toFixed(4)}`);
+  const waiting = Object.entries(p.carryOut);
+  if (waiting.length) console.log(`Waiting for a later run (under $0.01, or no EVM address): ${waiting.map(([a, v]) => `${a.slice(0, 8)} $${v}`).join(", ")}`);
+  console.log(`\n1. Swap $${p.buyUsd.toFixed(4)} from the treasury for $SIRO on Pons (SIRO/WETH).`);
+  console.log(`2. node tools/buyback.mjs split <$SIRO received>`);
+}
+
+function split(siro) {
+  const b = book();
+  if (!b.pending) throw new Error("Run plan first.");
+  const s = splitSiro(toWei(siro), b.pending);
+  console.log(`Burn: send ${fmt(s.burnWei)} $SIRO to ${DEAD}`);
+  for (const r of s.rebates) console.log(`Rebate: send ${fmt(r.siroWei)} $SIRO to ${r.payer}`);
+  console.log(`\nThen: node tools/buyback.mjs record <buyTx> <burnTx> <rebateTx ...>`);
+}
+
+const rpc = async (method, params) => {
+  const d = await (await fetch(RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) })).json();
+  if (d.error) throw new Error(JSON.stringify(d.error));
+  return d.result;
+};
+const siroTransfers = (receipt) =>
+  receipt.logs
+    .filter((l) => l.address.toLowerCase() === SIRO && l.topics[0] === TRANSFER)
+    .map((l) => ({ from: `0x${l.topics[1].slice(26)}`, to: `0x${l.topics[2].slice(26)}`, wei: BigInt(l.data) }));
+
+async function record(buyTx, burnTx, ...rebateTxs) {
+  const hash = /^0x[0-9a-f]{64}$/i;
+  if (![buyTx, burnTx, ...rebateTxs].every((t) => hash.test(t ?? ""))) throw new Error("usage: record <buyTx> <burnTx> [rebateTx ...]");
+  const b = book();
+  const p = b.pending;
+  if (!p) throw new Error("Run plan first.");
+  const receipts = await Promise.all([buyTx, burnTx, ...rebateTxs].map((t) => rpc("eth_getTransactionReceipt", [t])));
+  if (receipts.some((r) => r?.status !== "0x1")) throw new Error("Every transaction must be mined and successful on Robinhood Chain.");
+  const [buy, burn, ...rebateReceipts] = receipts;
+  const bought = siroTransfers(buy).filter((t) => t.to === buy.from.toLowerCase()).reduce((s, t) => s + t.wei, 0n);
+  if (bought === 0n) throw new Error("The buy transaction brings no $SIRO to the wallet that sent it.");
+  const burned = siroTransfers(burn).filter((t) => t.to === DEAD).reduce((s, t) => s + t.wei, 0n);
+  if (burned === 0n) throw new Error("The burn transaction sends no $SIRO to 0x…dEaD.");
+  const sent = {};
+  rebateReceipts.forEach((r, i) => {
+    for (const t of siroTransfers(r)) if (p.rebates.some((x) => x.payer === t.to)) sent[t.to] = { wei: (sent[t.to]?.wei ?? 0n) + t.wei, tx: rebateTxs[i] };
+  });
+  const missing = p.rebates.filter((r) => !sent[r.payer]).map((r) => r.payer);
+  if (missing.length) throw new Error(`No rebate found for: ${missing.join(", ")}`);
+  const { pending, ...rest } = b;
+  const run = {
+    at: new Date().toISOString(),
+    fromId: p.fromId,
+    toId: p.toId,
+    calls: p.calls,
+    revenueUsd: p.revenueUsd,
+    buyUsd: p.buyUsd,
+    burnUsd: p.burnUsd,
+    rebateUsd: p.rebateUsd,
+    siroBought: fmt(bought),
+    siroBurned: fmt(burned),
+    buyTx,
+    burnTx,
+    rebates: p.rebates.map((r) => ({ ...r, siro: fmt(sent[r.payer].wei), tx: sent[r.payer].tx })),
+    carryOut: p.carryOut,
+  };
+  save({ ...rest, runs: [...b.runs, run] });
+  console.log("recorded", run);
+  console.log("\nCommit public/burns.json and deploy, so /api/burns shows the run.");
+}
+
+const [cmd, ...args] = process.argv.slice(2);
+if (cmd === "plan") await plan();
+else if (cmd === "split") split(args[0] ?? "");
+else if (cmd === "record") await record(...args);
+else console.log("usage: node tools/buyback.mjs plan | split <siroBought> | record <buyTx> <burnTx> [rebateTx ...]");
