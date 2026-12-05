@@ -33,6 +33,8 @@ export type Resource = {
   shape?: "ratio" | "size" | "wh";
   /** LLMs only: the input names for the system prompt and the output cap on this model. */
   keys?: LlmKeys;
+  /** LLMs that always think: extra tokens added to the caller's max_tokens, because the upstream cap counts thinking too. Priced in. */
+  think?: number;
   /** Takes minutes, not seconds: the payment window is longer and the call waits on a queue. */
   slow?: boolean;
   /** Model behind it: a Workers AI id or a Replicate model (owner/name). */
@@ -98,8 +100,8 @@ const PROMPT_P: Field = { ...PROMPT, max: 16000 };
 const SYSTEM_P: Field = { ...SYSTEM, max: 4000 };
 
 /** Worst case for one call: 6,000 input tokens (the prompt and system caps) and 2,048 output tokens, plus 20%. */
-function perCall(inPerM: number, outPerM: number): string {
-  const usd = ((6000 * inPerM + 2048 * outPerM) / 1e6) * 1.2;
+function perCall(inPerM: number, outPerM: number, think = 0): string {
+  const usd = ((6000 * inPerM + (2048 + think) * outPerM) / 1e6) * 1.2;
   return Math.max(0.005, Math.ceil(usd / 0.005) * 0.005)
     .toFixed(3)
     .replace(/0+$/, "")
@@ -109,11 +111,12 @@ function perCall(inPerM: number, outPerM: number): string {
 /** Replicate LLMs name their inputs differently: where the system prompt and the output cap go. */
 export type LlmKeys = { system?: string; max: string };
 
-const frontier = (id: string, name: string, model: string, inPerM: number, outPerM: number, provider: string, keys: LlmKeys, params: Record<string, unknown>, summary: string, tags: string[] = []): Resource => ({
+const frontier = (id: string, name: string, model: string, inPerM: number, outPerM: number, provider: string, keys: LlmKeys, params: Record<string, unknown>, summary: string, tags: string[] = [], think = 0): Resource => ({
   id,
   name,
   category: "llm",
-  price: perCall(inPerM, outPerM),
+  price: perCall(inPerM, outPerM, think),
+  ...(think ? { think } : {}),
   summary,
   provider,
   returns: "{ text, model }",
@@ -170,7 +173,7 @@ const GOOGLE: LlmKeys = { system: "system_instruction", max: "max_output_tokens"
 
 const PREMIUM: Resource[] = [
   // Frontier LLMs
-  frontier("claude-opus-5-5", "Claude Opus 5.5", "anthropic/claude-opus-5.5", 4, 20, "Anthropic", ANTHROPIC, { effort: "low" }, "Anthropic's most capable model for deep reasoning, code and long tasks.", ["reasoning", "code"]),
+  frontier("claude-opus-5-5", "Claude Opus 5.5", "anthropic/claude-opus-5.5", 4, 20, "Anthropic", ANTHROPIC, { effort: "low" }, "Anthropic's most capable model for deep reasoning, code and long tasks.", ["reasoning", "code"], 6144),
   frontier("claude-sonnet-5", "Claude Sonnet 5", "anthropic/claude-sonnet-5", 2, 10, "Anthropic", ANTHROPIC, { effort: "low" }, "Anthropic's fast frontier model. Strong writing, code and analysis.", ["code", "writing"]),
   frontier("claude-haiku-4-5", "Claude Haiku 4.5", "anthropic/claude-4.5-haiku", 1, 5, "Anthropic", ANTHROPIC, {}, "Anthropic's quickest model. Summaries, extraction and replies.", ["fast", "cheap"]),
   frontier("gpt-5-6-sol", "GPT-5.6 Sol", "openai/gpt-5.6-sol", 2, 10, "OpenAI", OPENAI, { reasoning_effort: "low" }, "OpenAI's flagship GPT-5.6 for hard problems and careful answers.", ["reasoning"]),

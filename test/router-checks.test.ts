@@ -100,7 +100,7 @@ describe("retryLadder", () => {
 });
 
 describe("router with a check", () => {
-  // frontier, any maker: GPT-5.6 Sol $0.04, Gemini 3.1 Pro $0.045, Claude Opus 5.5 $0.08, all run through runPremium.
+  // frontier, any maker: GPT-5.6 Sol $0.04, Gemini 3.1 Pro $0.045, Claude Opus 5.5 $0.23, all run through runPremium.
   const input = { prompt: "Summarise", tier: "frontier", must_include: "risk" };
 
   it("returns the first answer that passes, and the caller pays only the quoted model", async () => {
@@ -136,7 +136,7 @@ describe("router with a check", () => {
     expect(err.code).toBe("no_answer_passed");
     expect(err.message).toMatch(/You were not charged/);
     expect(calls).toEqual(["gpt-5-6-sol", "gemini-3-1-pro", "claude-opus-5-5"]);
-    expect(booked()).toBe(45_000 + 80_000);
+    expect(booked()).toBe(45_000 + 230_000);
   });
 
   it("stops retrying once the day's retry budget is spent", async () => {
