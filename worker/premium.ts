@@ -11,7 +11,8 @@ export const premiumReady = (env: Env, r: Resource) => (r.via === "replicate" ? 
 
 /** Longest a job may run before we give up. Slow jobs must finish inside the payment window (300 s)
  *  with room left to settle; quick ones inside the 120 s window. */
-const DEADLINE_MS = { slow: 240_000, quick: 90_000 };
+// A model that thinks first (Opus 5.5) can use its whole 8192-token cap, about 95 s; 110 s still settles inside the 120 s payment window.
+const DEADLINE_MS = { slow: 240_000, quick: 90_000, think: 110_000 };
 export const SLOW_PAYMENT_SECONDS = 300;
 
 function upstreamFail(id: string, status: number, message?: string): Fail {
@@ -83,7 +84,7 @@ async function call(id: string, url: string, init: RequestInit): Promise<any> {
 /** Create the prediction and hold for up to 60 s; anything slower is polled until the deadline. */
 async function predict(env: Env, r: Resource, input: Record<string, unknown>): Promise<any> {
   let p = await call(r.id, `https://api.replicate.com/v1/models/${r.model}/predictions`, { method: "POST", headers: headers(env, 60), body: JSON.stringify({ input }) });
-  const deadline = Date.now() + (r.slow ? DEADLINE_MS.slow : DEADLINE_MS.quick);
+  const deadline = Date.now() + (r.slow ? DEADLINE_MS.slow : r.think ? DEADLINE_MS.think : DEADLINE_MS.quick);
   let wait = 2000;
   while (p.status === "starting" || p.status === "processing") {
     if (Date.now() > deadline) {
