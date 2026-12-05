@@ -27,7 +27,7 @@ const SIZE_OF: Record<string, string> = { "1:1": "1024x1024", "16:9": "1344x768"
 const WH_OF: Record<string, [number, number]> = { "1:1": [1024, 1024], "16:9": [1344, 768], "9:16": [768, 1344], "4:3": [1152, 864], "3:4": [864, 1152] };
 const clamp = (v: unknown, lo: number, hi: number, dflt: number) => Math.min(hi, Math.max(lo, Number(v ?? dflt) || dflt));
 
-function inputFor(r: Resource, input: Input): Record<string, unknown> {
+export function inputFor(r: Resource, input: Input): Record<string, unknown> {
   const b: Record<string, unknown> = { ...r.params };
   if (r.category === "llm") {
     const keys = r.keys!;
@@ -35,7 +35,8 @@ function inputFor(r: Resource, input: Input): Record<string, unknown> {
     // A model without a system input gets the instructions in front of the prompt.
     b.prompt = system && !keys.system ? `${system}\n\n${input.prompt}` : input.prompt;
     if (system && keys.system) b[keys.system] = system;
-    b[keys.max] = (input.max_tokens as number) ?? 1024;
+    // Opus 5.5 always thinks and its cap counts the thinking, so it gets headroom on top of the caller's answer budget.
+    b[keys.max] = ((input.max_tokens as number) ?? 1024) + (r.think ?? 0);
     return b;
   }
   if (r.category === "image" || r.category === "video") {
