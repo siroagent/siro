@@ -47,7 +47,7 @@ const PAGES: { page: Page; href: string; name: string; what: string; alias: stri
   { page: "docs", href: "/docs", name: "Docs", what: "HTTP, CLI and MCP. How x402 pays for a call.", alias: "api developers cli mcp" },
   { page: "sell", href: "/sell", name: "Sell a tool", what: "List your API at a price per call. Buyers pay your address.", alias: "seller marketplace list earn provider" },
   { page: "siro", href: "/siro", name: "SIRO", what: "What the $SIRO token does inside Siro: contract, holder price, free runs.", alias: "token holder tier discount contract ca siro" },
-  { page: "shipped", href: "/shipped", name: "Shipped", what: "What is live, and what comes next.", alias: "roadmap changelog releases" },
+  { page: "shipped", href: "/roadmap", name: "Roadmap", what: "What is live, what is being worked on, what comes next.", alias: "shipped changelog releases plans" },
   { page: "privacy", href: "/privacy", name: "Privacy", what: "What Siro keeps about a call, and how to delete a result.", alias: "data retention delete forget gdpr" },
 ];
 const DOC_SECTIONS: [string, string][] = [
@@ -89,7 +89,7 @@ function rail(page: Page) {
         <div class="more__menu" id="more-menu" hidden>
           <a href="/activity"${page === "activity" ? ' aria-current="page"' : ""}>Activity<small>${pageOf("activity").what}</small></a>
           <a href="/docs"${page === "docs" ? ' aria-current="page"' : ""}>Docs<small>${pageOf("docs").what}</small></a>
-          <a href="/shipped"${page === "shipped" ? ' aria-current="page"' : ""}>Shipped<small>${pageOf("shipped").what}</small></a>
+          <a href="/roadmap"${page === "shipped" ? ' aria-current="page"' : ""}>Roadmap<small>${pageOf("shipped").what}</small></a>
           <a href="/siro"${page === "siro" ? ' aria-current="page"' : ""}>SIRO<small>${pageOf("siro").what}</small></a>
           <a href="${X_URL}" target="_blank" rel="noopener noreferrer">Siro on X<small>@siro_agent</small></a>
           <a href="${GITHUB_URL}" target="_blank" rel="noopener noreferrer">Source on GitHub<small>siroagent/siro</small></a>
@@ -163,7 +163,7 @@ function footer() {
       <div class="foot__id"><span class="brand__mark">${MARK}</span><p>Siro routes your agent's paid calls through one capped budget.</p></div>
       <nav class="foot__links" aria-label="Footer">
         <p><span class="label">Use</span><a href="/ask">Ask</a><a href="/tools">Tools</a><a href="/budget">Budget</a></p>
-        <p><span class="label">Check</span><a href="/activity">Activity</a><a href="/shipped">Shipped</a><a href="/siro">SIRO</a><a href="/privacy">Privacy</a></p>
+        <p><span class="label">Check</span><a href="/activity">Activity</a><a href="/roadmap">Roadmap</a><a href="/siro">SIRO</a><a href="/privacy">Privacy</a></p>
         <p><span class="label">Build</span><a href="/docs">Docs</a><a href="/sell">Sell a tool</a><a href="/v1/resources">Catalog JSON</a><a href="/docs#mcp">MCP</a><a href="/docs#cli">CLI</a><a href="${GITHUB_URL}" target="_blank" rel="noopener noreferrer">Source on GitHub</a></p>
         <p><span class="label">Contact</span><a href="mailto:${EMAIL}">${EMAIL}</a></p>
         <p class="foot__social"><a class="foot__x" href="${GITHUB_URL}" target="_blank" rel="noopener noreferrer" aria-label="Siro source on GitHub (siroagent/siro)" title="siroagent/siro on GitHub">${GITHUB_ICON}</a><a class="foot__x" href="${X_URL}" target="_blank" rel="noopener noreferrer" aria-label="Siro on X (@siro_agent)" title="@siro_agent on X">${X_ICON}</a><a class="foot__x" href="${TELEGRAM_URL}" target="_blank" rel="noopener noreferrer" aria-label="Siro on Telegram" title="Siro community chat on Telegram">${TG_ICON}</a></p>

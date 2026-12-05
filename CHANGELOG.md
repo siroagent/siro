@@ -2,6 +2,10 @@
 
 Dates are UTC.
 
+## 2026-12-05
+
+- `/roadmap`: what is live (dated, now through 4 Dec), what is being worked on now, and Chapter two. It replaces `/shipped`, which redirects there; the menu and footer say Roadmap.
+
 ## 2026-12-04
 
 - After the Minimum Viable Agent retest:
