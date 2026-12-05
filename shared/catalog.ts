@@ -279,7 +279,6 @@ export const RESOURCES: Resource[] = [
 
   // LLM
   llm("kimi-k2-6", "Kimi K2.6", "@cf/moonshotai/kimi-k2.6", "0.02", "Moonshot's agentic flagship. Long reasoning, strong tool use.", ["reasoning", "agent"]),
-  llm("deepseek-v4-pro", "DeepSeek V4 Pro", "@cf/deepseek-ai/deepseek-v4-pro-0813", "0.025", "DeepSeek's top model for hard reasoning, math and code.", ["reasoning", "code", "math"]),
   llm("glm-5-3", "GLM 5.3", "@cf/zai-org/glm-5.3", "0.025", "Z.ai's frontier model. Careful writing and multi-step planning.", ["reasoning", "writing"]),
   llm("qwen-3-8", "Qwen 3.8 27B", "@cf/qwen/qwen3.8-27b", "0.015", "Alibaba's dense 27B. Fast, multilingual, solid at code.", ["multilingual", "code"]),
   llm("nemotron-3", "Nemotron 3 120B", "@cf/nvidia/nemotron-3-120b-a12b", "0.01", "NVIDIA's open MoE model tuned for agent workflows.", ["agent"]),
@@ -699,7 +698,6 @@ const MAKER: Record<string, string> = {
   "eleven-music": "elevenlabs",
   "minimax-music": "minimax",
   "kimi-k2-6": "kimi",
-  "deepseek-v4-pro": "deepseek",
   "deepseek-v4-1-flash": "deepseek",
   "glm-5-3": "zai",
   "qwen-3-8": "qwen",
