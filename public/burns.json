@@ -1,0 +1,9 @@
+{
+  "rule": "Every Sunday at 15:00 UTC, half of what wallets outside the Siro team paid for Siro's own tools since the last run buys $SIRO. 60% of it is burned (sent to 0x000000000000000000000000000000000000dEaD). 40% goes back to the wallets that paid, in proportion to what each paid: a usage rebate of 20% of every payment, in $SIRO. Team wallets, wallets Siro funded and seller listings are not counted. Rebates under $0.01 wait for a later run. Holding $SIRO earns nothing here; only paying for a call does.",
+  "schedule": "Sundays, 15:00 UTC",
+  "since": "2026-12-04T00:00:00Z",
+  "startAfterId": 237,
+  "source": "https://siroagent.com/api/ledger",
+  "code": "https://github.com/siroagent/siro/blob/main/tools/buyback-core.mjs",
+  "runs": []
+}
