@@ -48,13 +48,51 @@ export function planRun(rows, carry = {}) {
   return { calls: rows.length, revenueUsd: round6(revenue), burnUsd: round6(burnUsd), rebateUsd: round6(rebateUsd), buyUsd: round6(burnUsd + rebateUsd), rebates, carryOut };
 }
 
+/**
+ * The newest `n` outside wallets that paid for Siro's own tools (EVM only), newest call first.
+ * Used to pick who receives a treasury boost.
+ */
+export function lastPayers(rows, toolIds, n) {
+  const out = [];
+  for (const r of rows.slice().sort((a, b) => b.id - a.id)) {
+    const p = r.payer.toLowerCase();
+    if (r.status !== "confirmed" || !toolIds.has(r.resource) || TEAM.includes(p) || FUNDED.includes(p) || !evm(p) || out.includes(p)) continue;
+    out.push(p);
+    if (out.length === n) break;
+  }
+  return out;
+}
+
+/**
+ * A boost on top of a run: extra USD from a team wallet, never counted as revenue. `burnShare` of it is burned
+ * (0 by default) and the rest is shared equally by the given wallets (wallets that paid for calls, not holders).
+ */
+export function addBoost(plan, boostUsd, wallets, burnShare = 0, from = "team") {
+  if (!(boostUsd > 0) || !wallets.length) throw new Error("A boost needs a positive amount and at least one wallet.");
+  const burnUsd = round6(boostUsd * burnShare);
+  const each = round6((boostUsd - burnUsd) / wallets.length);
+  const rewards = wallets.map((payer) => ({ payer: payer.toLowerCase(), rewardUsd: each }));
+  const rewardUsd = round6(each * wallets.length);
+  return { ...plan, boost: { from, usd: round6(burnUsd + rewardUsd), burnUsd, rewardUsd, rewards }, buyUsd: round6(plan.buyUsd + burnUsd + rewardUsd) };
+}
+
+/** USD owed to each wallet this run, rebate and boost reward together, so each wallet gets one transfer. */
+export function payouts(plan) {
+  const owed = {};
+  for (const r of plan.rebates) owed[r.payer] = (owed[r.payer] ?? 0) + r.rebateUsd;
+  for (const r of plan.boost?.rewards ?? []) owed[r.payer] = (owed[r.payer] ?? 0) + r.rewardUsd;
+  return Object.entries(owed).map(([payer, usd]) => ({ payer, usd: round6(usd) }));
+}
+
 /** Splits the $SIRO a run bought (in wei) between the burn and each rebate, by their USD share. */
 export function splitSiro(boughtWei, plan) {
-  if (plan.buyUsd <= 0) return { burnWei: 0n, rebates: [] };
-  const scale = 1_000_000n;
-  const part = (usd) => (boughtWei * BigInt(Math.round((usd / plan.buyUsd) * 1e6))) / scale;
+  if (plan.buyUsd <= 0) return { burnWei: 0n, rebates: [], payouts: [] };
+  // Exact ratio of micro-dollars, so a share like 2.6 of 12 is not rounded to six places first.
+  const total = BigInt(Math.round(plan.buyUsd * 1e6));
+  const part = (usd) => (boughtWei * BigInt(Math.round(usd * 1e6))) / total;
   const rebates = plan.rebates.map((r) => ({ ...r, siroWei: part(r.rebateUsd) }));
+  const sends = payouts(plan).map((p) => ({ ...p, siroWei: part(p.usd) }));
   // The burn takes whatever rounding leaves, so the whole buy is accounted for.
-  const burnWei = boughtWei - rebates.reduce((s, r) => s + r.siroWei, 0n);
-  return { burnWei, rebates };
+  const burnWei = boughtWei - sends.reduce((s, r) => s + r.siroWei, 0n);
+  return { burnWei, rebates, payouts: sends };
 }

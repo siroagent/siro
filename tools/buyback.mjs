@@ -4,10 +4,13 @@
 // checks each transaction on Robinhood Chain before writing it to public/burns.json (served at /api/burns).
 //
 //   node tools/buyback.mjs plan                  USD to buy, burn and rebate since the last run; saves it as pending
+//   node tools/buyback.mjs plan --total 100 --reward-last 8
+//                                                a team wallet adds what makes the buy $100, shared
+//                                                equally by the 8 newest outside payers (--boost-burn 0.6 burns part). Listed apart from revenue.
 //   node tools/buyback.mjs split <siroBought>    after the swap: how much $SIRO to burn and to send each payer
 //   node tools/buyback.mjs record <buyTx> <burnTx> [rebateTx ...]   check all of them, then append the run
 import { readFileSync, writeFileSync } from "node:fs";
-import { countable, planRun, splitSiro } from "./buyback-core.mjs";
+import { addBoost, countable, lastPayers, payouts, planRun, splitSiro } from "./buyback-core.mjs";
 
 const SITE = "https://siroagent.com";
 const RPC = "https://robinhood.drpc.org";
@@ -35,20 +38,28 @@ async function ledgerRows() {
   }
 }
 
-async function plan() {
+async function plan(args) {
+  const opt = (k) => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined);
   const b = book();
   const last = b.runs.at(-1);
   const lastId = last?.toId ?? b.startAfterId;
   const ids = new Set((await (await fetch(`${SITE}/v1/resources`)).json()).data.map((r) => r.id));
   ids.add("llm-auto");
-  const rows = countable(await ledgerRows(), ids, lastId);
-  const p = planRun(rows, last?.carryOut ?? {});
+  const all = await ledgerRows();
+  const rows = countable(all, ids, lastId);
+  let p = planRun(rows, last?.carryOut ?? {});
+  if (opt("--total")) p = addBoost(p, Number(opt("--total")) - p.buyUsd, lastPayers(all, ids, Number(opt("--reward-last") ?? 8)), Number(opt("--boost-burn") ?? 0), opt("--from") ?? "team");
   const toId = Math.max(lastId, ...rows.map((r) => r.id));
   b.pending = { fromId: lastId + 1, toId, ...p };
   save(b);
   console.log(`Ledger ids ${lastId + 1}..${toId}: ${p.calls} calls outside the team, revenue $${p.revenueUsd.toFixed(4)}`);
   console.log(`Buy $${p.buyUsd.toFixed(4)} of $SIRO: burn $${p.burnUsd.toFixed(4)}, rebates $${p.rebateUsd.toFixed(4)} to ${p.rebates.length} wallets`);
   for (const r of p.rebates) console.log(`  ${r.payer}  paid $${r.paidUsd.toFixed(4)}  rebate $${r.rebateUsd.toFixed(4)}`);
+  if (p.boost) {
+    console.log(`Boost from ${p.boost.from} $${p.boost.usd.toFixed(4)} (not revenue): burn $${p.boost.burnUsd.toFixed(4)}, $${p.boost.rewards[0].rewardUsd.toFixed(4)} each to the ${p.boost.rewards.length} newest payers`);
+    for (const r of p.boost.rewards) console.log(`  ${r.payer}`);
+    console.log(`Total buy $${p.buyUsd.toFixed(4)}`);
+  }
   const waiting = Object.entries(p.carryOut);
   if (waiting.length) console.log(`Waiting for a later run (under $0.01, or no EVM address): ${waiting.map(([a, v]) => `${a.slice(0, 8)} $${v}`).join(", ")}`);
   console.log(`\n1. Swap $${p.buyUsd.toFixed(4)} from the treasury for $SIRO on Pons (SIRO/WETH).`);
@@ -60,8 +71,8 @@ function split(siro) {
   if (!b.pending) throw new Error("Run plan first.");
   const s = splitSiro(toWei(siro), b.pending);
   console.log(`Burn: send ${fmt(s.burnWei)} $SIRO to ${DEAD}`);
-  for (const r of s.rebates) console.log(`Rebate: send ${fmt(r.siroWei)} $SIRO to ${r.payer}`);
-  console.log(`\nThen: node tools/buyback.mjs record <buyTx> <burnTx> <rebateTx ...>`);
+  for (const r of s.payouts) console.log(`Send ${fmt(r.siroWei)} $SIRO to ${r.payer}`);
+  console.log(`\nThen: node tools/buyback.mjs record <buyTx> <burnTx> <sendTx ...>`);
 }
 
 const rpc = async (method, params) => {
@@ -88,10 +99,11 @@ async function record(buyTx, burnTx, ...rebateTxs) {
   const burned = siroTransfers(burn).filter((t) => t.to === DEAD).reduce((s, t) => s + t.wei, 0n);
   if (burned === 0n) throw new Error("The burn transaction sends no $SIRO to 0x…dEaD.");
   const sent = {};
+  const owed = payouts(p);
   rebateReceipts.forEach((r, i) => {
-    for (const t of siroTransfers(r)) if (p.rebates.some((x) => x.payer === t.to)) sent[t.to] = { wei: (sent[t.to]?.wei ?? 0n) + t.wei, tx: rebateTxs[i] };
+    for (const t of siroTransfers(r)) if (owed.some((x) => x.payer === t.to)) sent[t.to] = { wei: (sent[t.to]?.wei ?? 0n) + t.wei, tx: rebateTxs[i] };
   });
-  const missing = p.rebates.filter((r) => !sent[r.payer]).map((r) => r.payer);
+  const missing = owed.filter((r) => !sent[r.payer]).map((r) => r.payer);
   if (missing.length) throw new Error(`No rebate found for: ${missing.join(", ")}`);
   const { pending, ...rest } = b;
   const run = {
@@ -107,7 +119,10 @@ async function record(buyTx, burnTx, ...rebateTxs) {
     siroBurned: fmt(burned),
     buyTx,
     burnTx,
-    rebates: p.rebates.map((r) => ({ ...r, siro: fmt(sent[r.payer].wei), tx: sent[r.payer].tx })),
+    rebates: p.rebates.map((r) => ({ ...r, tx: sent[r.payer].tx })),
+    ...(p.boost ? { boost: p.boost } : {}),
+    // One transfer per wallet: its rebate and any boost reward together.
+    sent: owed.map((o) => ({ payer: o.payer, usd: o.usd, siro: fmt(sent[o.payer].wei), tx: sent[o.payer].tx })),
     carryOut: p.carryOut,
   };
   save({ ...rest, runs: [...b.runs, run] });
@@ -116,7 +131,7 @@ async function record(buyTx, burnTx, ...rebateTxs) {
 }
 
 const [cmd, ...args] = process.argv.slice(2);
-if (cmd === "plan") await plan();
+if (cmd === "plan") await plan(args);
 else if (cmd === "split") split(args[0] ?? "");
 else if (cmd === "record") await record(...args);
 else console.log("usage: node tools/buyback.mjs plan | split <siroBought> | record <buyTx> <burnTx> [rebateTx ...]");

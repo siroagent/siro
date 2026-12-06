@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs script module, no types
-import { countable, planRun, splitSiro, TEAM, FUNDED } from "../tools/buyback-core.mjs";
+import { addBoost, countable, lastPayers, payouts, planRun, splitSiro, TEAM, FUNDED } from "../tools/buyback-core.mjs";
 
 const A = "0x" + "a".repeat(40);
 const B = "0x" + "b".repeat(40);
@@ -43,5 +43,30 @@ describe("buyback rule", () => {
     expect(s.rebates[0].siroWei).toBe(300n * 10n ** 18n);
     expect(s.rebates[1].siroWei).toBe(100n * 10n ** 18n);
     expect(s.burnWei + s.rebates[0].siroWei + s.rebates[1].siroWei).toBe(bought);
+  });
+});
+
+describe("treasury boost", () => {
+  it("picks the newest outside payers, once each, skipping team and funded wallets", () => {
+    const C = "0x" + "c".repeat(40);
+    const rows = [row(1, A, 1), row(2, B, 1), row(3, TEAM[0], 1), row(4, A, 1), row(5, C, 1, "some-seller"), row(6, FUNDED[0], 1)];
+    expect(lastPayers(rows, new Set(["gas-now"]), 8)).toEqual([A, B]);
+    expect(lastPayers(rows, new Set(["gas-now"]), 1)).toEqual([A]);
+  });
+
+  it("adds treasury money apart from revenue: 60% burned, 40% shared equally, one transfer per wallet", () => {
+    const p = addBoost(planRun([row(1, A, 3), row(2, B, 1)]), 10, [A, "0x" + "c".repeat(40)], 0.6, "treasury");
+    expect(p.revenueUsd).toBe(4);
+    expect(p.boost).toMatchObject({ from: "treasury", usd: 10, burnUsd: 6, rewardUsd: 4 });
+    expect(p.buyUsd).toBeCloseTo(12);
+    expect(payouts(p)).toEqual([
+      { payer: A, usd: 2.6 },
+      { payer: B, usd: 0.2 },
+      { payer: "0x" + "c".repeat(40), usd: 2 },
+    ]);
+    const bought = 1200n * 10n ** 18n;
+    const s = splitSiro(bought, p);
+    expect(s.payouts.map((x: { siroWei: bigint }) => x.siroWei)).toEqual([260n * 10n ** 18n, 20n * 10n ** 18n, 200n * 10n ** 18n]);
+    expect(s.burnWei).toBe(720n * 10n ** 18n);
   });
 });
