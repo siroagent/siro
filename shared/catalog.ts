@@ -565,6 +565,26 @@ export const RESOURCES: Resource[] = [
     tags: ["insiders", "form 4", "sec", "insider trading", "stocks", "nvda", "tsla"],
   },
 
+  // GPU rental prices (TensorGrid, credited as the source)
+  {
+    id: "cheapest-gpu",
+    name: "Cheapest GPU Now",
+    category: "markets",
+    price: "0.002",
+    summary: "Live GPU offers from cloud providers, cheapest first: price per hour, VRAM, region, boot time and whether TensorGrid can rent it right now over x402. Data from TensorGrid.",
+    provider: "Siro · TensorGrid",
+    returns: "{ source: { name, url, fetchedAt }, live: { offers, offersRentable, clouds, gpuTypes }, matched, cheapest, offers[]: { gpu, gpuName, gpus, vramGb, cloud, instanceType, regions[], usdPerHour, usdPerGpuHour, bootMinutes, rentable, rentUsdPerHour }, rent }",
+    fields: [
+      { name: "gpu", type: "string", description: "GPU to look for, e.g. H100, 4090, A6000. Every GPU by default.", max: 40, example: "H100" },
+      { name: "min_vram", type: "number", description: "Least VRAM per GPU, in GB.", max: 1000, example: 24 },
+      { name: "max_price", type: "number", description: "Most you would pay per hour for the whole instance, in USD.", max: 1000, example: 2 },
+      { name: "gpus", type: "number", description: "Exact number of GPUs in the instance. Any by default.", max: 64, example: 1 },
+      { name: "rentable", type: "enum", description: "yes: only offers TensorGrid can rent right now over x402. any by default.", options: ["any", "yes"], example: "any" },
+      { name: "limit", type: "number", description: "How many offers, 20 at most, 10 by default.", max: 20, example: 10 },
+    ],
+    tags: ["gpu", "compute", "cloud", "rent", "price", "h100", "4090", "training", "inference"],
+  },
+
   // Prediction markets (Polymarket)
   {
     id: "prediction-markets",
@@ -719,6 +739,7 @@ const MAKER: Record<string, string> = {
   "stock-signal": "chainlink",
   "prediction-markets": "polymarket",
   "prediction-read": "polymarket",
+  "cheapest-gpu": "tensorgrid",
 };
 const PNG = new Set(["leonardo", "polymarket"]);
 export const logoOf = (id: string) => `/logos/${MAKER[id] ?? "siro"}.${PNG.has(MAKER[id]) ? "png" : "svg"}`;

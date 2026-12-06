@@ -3,6 +3,7 @@
 import { getAddress, isAddress, parseAbi, type Address } from "viem";
 import { Fail } from "./fail";
 import { client, tokenMarket } from "./onchain";
+import { pickGpuOffers, TENSORGRID, type GpuQuery } from "../shared/gpu";
 
 const GAMMA = "https://gamma-api.polymarket.com";
 const CLOB = "https://clob.polymarket.com";
@@ -112,6 +113,12 @@ export async function priceHistory(m: any): Promise<{ t: string; p: number }[] |
 }
 
 export { market as normalizeMarket };
+
+// ---- GPU offers (TensorGrid, credited as the source) ----
+
+export async function cheapestGpu(q: GpuQuery) {
+  return pickGpuOffers(await getJson(TENSORGRID.offers, 60, "TensorGrid"), q);
+}
 
 // ---- Tokenized stocks on Robinhood Chain ----
 
