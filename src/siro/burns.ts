@@ -23,7 +23,7 @@ export async function mountBurns() {
         return `<tr><td><time datetime="${esc(x.at)}">${day}</time></td><td class="num">$${x.revenueUsd.toFixed(2)}</td><td class="num">${esc(x.siroBurned)}</td><td class="num">${x.boost ? `$${x.boost.usd.toFixed(2)}` : "none"}</td><td class="num">${(x.sent ?? x.rebates).length}</td><td>${link("buy", x.buyTx)} · ${link("burn", x.burnTx)}</td></tr>`;
       })
       .join("");
-    box.innerHTML = `<div class="burn__scroll" tabindex="0" role="region" aria-label="Runs, newest first"><table class="table burn__table"><caption class="sr">Runs, newest first</caption><thead><tr><th scope="col">Date</th><th scope="col" class="num">Paid by agents</th><th scope="col" class="num">$SIRO burned</th><th scope="col" class="num">Added by treasury</th><th scope="col" class="num">Wallets paid back</th><th scope="col">Transactions</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    box.innerHTML = `<div class="burn__scroll" tabindex="0" role="region" aria-label="Runs, newest first"><table class="table burn__table"><caption class="sr">Runs, newest first</caption><thead><tr><th scope="col">Date</th><th scope="col" class="num">Paid by agents</th><th scope="col" class="num">$SIRO burned</th><th scope="col" class="num">Added by team</th><th scope="col" class="num">Wallets paid back</th><th scope="col">Transactions</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   } catch {
     // keep the static line
   }
