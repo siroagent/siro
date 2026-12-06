@@ -29,6 +29,8 @@ export const RATES: Record<string, Rate> = {
   "google/nano-banana-pro": { perCall: 0.15 }, // 1K
   "google/nano-banana-2.1": { perCall: 0.0336 }, // 1K
   "google/nano-banana-2": { perCall: 0.067 }, // 1K
+  "openai/gpt-image-2.6-sunburst": { perCall: 0.09 }, // medium, flat per image
+  "openai/gpt-image-2.6-flare": { perCall: 0.09 }, // medium, flat per image
   "openai/gpt-image-2": { perCall: 0.047 }, // medium
   "bytedance/seedream-5-pro": { perCall: 0.045 }, // 1K
   "bytedance/seedream-5-lite": { perCall: 0.035 }, // flat rate
