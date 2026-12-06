@@ -3,7 +3,7 @@
 import type { Address } from "viem";
 import type { Field, Resource } from "../shared/catalog";
 import { Fail } from "./fail";
-import { findMarket, normalizeMarket, predictionMarkets, priceHistory, stockQuote, stockTokens } from "./markets";
+import { cheapestGpu, findMarket, normalizeMarket, predictionMarkets, priceHistory, stockQuote, stockTokens } from "./markets";
 import { addressOf, contractCheck, gasNow, networkOf, poolList, readToken, tokenMarket, walletBalances } from "./onchain";
 import { premiumReady, runPremium } from "./premium";
 import { runOctio } from "./octio";
@@ -378,6 +378,8 @@ export async function execute(env: Env, r: Resource, input: Input): Promise<unkn
       );
       return { ...q, signal };
     }
+    case "cheapest-gpu":
+      return cheapestGpu({ gpu: input.gpu as string | undefined, minVram: input.min_vram as number | undefined, maxPrice: input.max_price as number | undefined, gpus: input.gpus as number | undefined, rentable: input.rentable === "yes", limit: input.limit as number | undefined });
     case "prediction-markets":
       return predictionMarkets({ query: input.query as string | undefined, sort: input.sort as string | undefined, limit: input.limit as number | undefined });
     case "prediction-read": {

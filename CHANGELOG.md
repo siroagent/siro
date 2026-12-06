@@ -2,6 +2,10 @@
 
 Dates are UTC.
 
+## 2026-12-06
+
+- New tool `cheapest-gpu` (Cheapest GPU Now, $0.002): live GPU offers from cloud providers, sorted by price per GPU-hour, filtered by GPU, VRAM, price, GPU count and whether TensorGrid can rent it now over x402 (USDG on Robinhood Chain). Data from TensorGrid's public offer list, credited in every answer with a link to tensorgrid.run. 71 tools.
+
 ## 2026-12-05
 
 - Weekly buyback, burn and usage rebate of $SIRO, every Sunday at 15:00 UTC, counted from 4 December: half of what wallets outside the team paid for Siro's tools buys $SIRO; 60% is burned and 40% goes back to the wallets that paid, in proportion to what each paid (20% of every payment, in $SIRO). The rule is `tools/buyback-core.mjs` (tested); `tools/buyback.mjs` plans each run and checks every transaction on Robinhood Chain before it is listed at `/api/burns` and on `/siro`.
