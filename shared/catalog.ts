@@ -213,7 +213,7 @@ const PREMIUM: Resource[] = [
     name: "ElevenLabs v3 Voice",
     category: "audio",
     price: "0.12",
-    summary: "ElevenLabs' most expressive speech model. Up to 1,000 characters.",
+    summary: "ElevenLabs v3: expressive speech you can direct with audio tags. Up to 1,000 characters.",
     provider: "ElevenLabs",
     returns: "{ audio: https://….mp3, model, expiresAt }",
     via: "replicate",
