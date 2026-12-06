@@ -5,5 +5,122 @@
   "startAfterId": 237,
   "source": "https://siroagent.com/api/ledger",
   "code": "https://github.com/siroagent/siro/blob/main/tools/buyback-core.mjs",
-  "runs": []
+  "runs": [
+    {
+      "at": "2026-12-06T15:03:12.527Z",
+      "fromId": 238,
+      "toId": 267,
+      "calls": 24,
+      "revenueUsd": 1.123,
+      "buyUsd": 100,
+      "burnUsd": 0.3369,
+      "rebateUsd": 0.2238,
+      "siroBought": "15,412,407.53",
+      "siroBurned": "9,247,518.5",
+      "buyTx": "0x14c3d7133fd1154c20c24d5b84abcba1bcbd7a585403a4f48d4006e08dfa5c30",
+      "burnTx": "0x5f1f911af64967bb385ac1430d20f099bbbe06ca05781dfb56614de89aa28f0c",
+      "rebates": [
+        {
+          "payer": "0x46232dbb2b70f5b30722dd13d404f054bdf86171",
+          "paidUsd": 1.119,
+          "rebateUsd": 0.2238,
+          "tx": "0x79cb31bbcf6d530efd4ae77119b401c8835efc7f9a6e58dc7748fc23e4815ccc"
+        }
+      ],
+      "boost": {
+        "from": "dev wallet",
+        "usd": 99.4393,
+        "burnUsd": 59.66358,
+        "rewardUsd": 39.77572,
+        "rewards": [
+          {
+            "payer": "0xeda6e1203f26d0e68a0d57c10317ae03a093d776",
+            "rewardUsd": 4.971965
+          },
+          {
+            "payer": "0x5f11a48230f7cdab91a2361576239091e4b1165b",
+            "rewardUsd": 4.971965
+          },
+          {
+            "payer": "0x46232dbb2b70f5b30722dd13d404f054bdf86171",
+            "rewardUsd": 4.971965
+          },
+          {
+            "payer": "0x4b03825f71fbd66cba30f814a32dbccc5af3a0b2",
+            "rewardUsd": 4.971965
+          },
+          {
+            "payer": "0x2e08a3f5023405c249828c48fc6b67b2dbaf33dd",
+            "rewardUsd": 4.971965
+          },
+          {
+            "payer": "0xc9c7b38c0942914fc8ea12063bc92dcd3b581670",
+            "rewardUsd": 4.971965
+          },
+          {
+            "payer": "0x9b59abf3dc92e7f60a6eeb7c1dedc6deb0bb4e51",
+            "rewardUsd": 4.971965
+          },
+          {
+            "payer": "0xd56e6357da7ac4110a4491fa1adaffc4d3b88e90",
+            "rewardUsd": 4.971965
+          }
+        ]
+      },
+      "sent": [
+        {
+          "payer": "0x46232dbb2b70f5b30722dd13d404f054bdf86171",
+          "usd": 5.195765,
+          "siro": "800,792.48",
+          "tx": "0x79cb31bbcf6d530efd4ae77119b401c8835efc7f9a6e58dc7748fc23e4815ccc"
+        },
+        {
+          "payer": "0xeda6e1203f26d0e68a0d57c10317ae03a093d776",
+          "usd": 4.971965,
+          "siro": "766,299.51",
+          "tx": "0x01982b8efaff6fe983dcf0caff885ebd24c3ab2c1cb89cdbe6232b63a10bb647"
+        },
+        {
+          "payer": "0x5f11a48230f7cdab91a2361576239091e4b1165b",
+          "usd": 4.971965,
+          "siro": "766,299.51",
+          "tx": "0x5764c380435dc3484cff0e1ffa4bd7ef3b1fa15b606170fffb20106856490f0e"
+        },
+        {
+          "payer": "0x4b03825f71fbd66cba30f814a32dbccc5af3a0b2",
+          "usd": 4.971965,
+          "siro": "766,299.51",
+          "tx": "0x1595813f9aeb57ab9fc69495ecc31635fec4343a8f7f8c5b85f96047b9bb49ca"
+        },
+        {
+          "payer": "0x2e08a3f5023405c249828c48fc6b67b2dbaf33dd",
+          "usd": 4.971965,
+          "siro": "766,299.51",
+          "tx": "0xb7eac0f6669572e94ee3648f864945a4d374f1ba9adf61552b7fd717a6cf2607"
+        },
+        {
+          "payer": "0xc9c7b38c0942914fc8ea12063bc92dcd3b581670",
+          "usd": 4.971965,
+          "siro": "766,299.51",
+          "tx": "0xb5a32d256fcdb1190bad1a2419d1abc3fb83577cc3c1702da061bfb5f615a6c8"
+        },
+        {
+          "payer": "0x9b59abf3dc92e7f60a6eeb7c1dedc6deb0bb4e51",
+          "usd": 4.971965,
+          "siro": "766,299.51",
+          "tx": "0xbefa8f6245a476be2ba17ee0dd1014d4e3e3ff8a5cd5652cab0bf892337a052b"
+        },
+        {
+          "payer": "0xd56e6357da7ac4110a4491fa1adaffc4d3b88e90",
+          "usd": 4.971965,
+          "siro": "766,299.49",
+          "tx": "0xd8c25f28972412e492f543bd4d00a160b6851f14ce4ebf16de10a3e838a4a6dd"
+        }
+      ],
+      "carryOut": {
+        "0xeda6e1203f26d0e68a0d57c10317ae03a093d776": 0.0006,
+        "0x5f11a48230f7cdab91a2361576239091e4b1165b": 0.0002
+      }
+    }
+  ]
 }
