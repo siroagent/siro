@@ -206,6 +206,7 @@ const PREMIUM: Resource[] = [
   replicateVideo("seedance-2-mini", "Seedance 2.0 Mini", "bytedance/seedance-2.0-mini", "0.25", "ByteDance", ["16:9", "9:16", "1:1"], "Light Seedance. 5 s at 480p with sound.", { resolution: "480p", duration: 5, generate_audio: true }),
   replicateVideo("grok-imagine-video", "Grok Imagine Video", "xai/grok-imagine-video", "0.5", "xAI", ["16:9", "9:16", "1:1"], "xAI's video model. 5 s at 720p.", { resolution: "720p", duration: 5 }),
   replicateVideo("kling-4", "Kling 4.0", "kwaivgi/kling-v4.0", "0.95", "Kling", ["16:9", "9:16", "1:1"], "Kling's latest. Cinematic motion, 5 s at 720p.", { resolution: "720p", duration: 5 }),
+  replicateVideo("gemini-omni-1-2-flash", "Gemini Omni 1.2 Flash", "google/gemini-omni-1.2-flash", "0.55", "Google", ["16:9", "9:16"], "Google's newest video model, sound included. 4 s at 720p.", { resolution: "720p", duration: 4 }),
   replicateVideo("veo-3-1-fast", "Veo 3.1 Fast", "google/veo-3.1-fast", "0.75", "Google", ["16:9", "9:16"], "Google Veo with native sound. 4 s at 720p.", { resolution: "720p", duration: 4, generate_audio: true }),
   replicateVideo("ltx-2-5-fast", "LTX 2.5 Fast", "lightricks/ltx-2.5-fast", "0.25", "Lightricks", ["16:9", "9:16"], "Lightricks LTX with native audio. 6 s at 720p.", { resolution: "720p", duration: 6, generate_audio: true }),
 
@@ -701,6 +702,7 @@ const MAKER: Record<string, string> = {
   "nano-banana-pro": "gemini",
   "nano-banana-2-1": "gemini",
   "nano-banana-2": "gemini",
+  "gemini-omni-1-2-flash": "gemini",
   "veo-3-1-fast": "gemini",
   "lyria-3": "gemini",
   "grok-imagine-image-2": "grok",

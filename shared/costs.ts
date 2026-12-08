@@ -48,6 +48,7 @@ export const RATES: Record<string, Rate> = {
   "bytedance/seedance-2.0-mini": { perCall: 0.2 }, // 480p, $0.04/s × 5 s
   "xai/grok-imagine-video": { perCall: 0.35 }, // 720p, $0.07/s × 5 s
   "kwaivgi/kling-v4.0": { perCall: 0.785 }, // 720p, $0.157/s × 5 s
+  "google/gemini-omni-1.2-flash": { perCall: 0.42 }, // 720p, $0.105/s × 4 s, sound always on
   "google/veo-3.1-fast": { perCall: 0.6 }, // with audio, $0.15/s × 4 s
   "lightricks/ltx-2.5-fast": { perCall: 0.18 }, // 720p, $0.03/s × 6 s
 

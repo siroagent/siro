@@ -426,7 +426,7 @@
   line-height: 18px;
   color: var(--label);
 }
-/* Two-line rows (name, then endpoint) on a tight leading, so 73 tools read as one dense table. */
+/* Two-line rows (name, then endpoint) on a tight leading, so 74 tools read as one dense table. */
 .cat td {
   padding-top: 9px;
   padding-bottom: 9px;
