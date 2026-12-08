@@ -13,7 +13,7 @@ Every Siro tool answers an unpaid call with an HTTP 402 quote: the amount, the n
 
 ## What it does
 
-- **73 tools in one catalog**: language, image, video and audio models, web reading and translation, on-chain reads on Robinhood Chain and Base, tokenized stocks, GPU prices and prediction markets. Prices run from $0.001 to $0.95 a call.
+- **74 tools in one catalog**: language, image, video and audio models, web reading and translation, on-chain reads on Robinhood Chain and Base, tokenized stocks, GPU prices and prediction markets. Prices run from $0.001 to $0.95 a call.
 - **Five payment networks**: USDG on Robinhood Chain, USDC on Base, Solana, Arbitrum and Polygon. No account and no API key.
 - **Capped budgets**: the wallet refuses a quote above its per-call or daily cap before anything is signed.
 - **Settle on result**: the work runs after the signature is verified; the transfer settles only when the result is ready.
