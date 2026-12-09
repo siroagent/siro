@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs script module, no types
-import { addBoost, countable, lastPayers, payouts, planRun, splitSiro, TEAM, FUNDED } from "../tools/buyback-core.mjs";
+import { addBoost, countable, lastPayers, payouts, planRun, splitSiro, TEAM, FUNDED, PARTNER_TEST } from "../tools/buyback-core.mjs";
 
 const A = "0x" + "a".repeat(40);
 const B = "0x" + "b".repeat(40);
@@ -8,7 +8,7 @@ const row = (id: number, payer: string, usd: number, resource = "gas-now", statu
 
 describe("buyback rule", () => {
   it("counts only confirmed calls to Siro's own tools from outside wallets, after the last run", () => {
-    const rows = [row(1, A, 1), row(2, A, 1), row(3, TEAM[0], 1), row(4, FUNDED[0], 1), row(5, B, 1, "some-seller"), row(6, B, 1, "gas-now", "pending")];
+    const rows = [row(1, A, 1), row(2, A, 1), row(3, TEAM[0], 1), row(4, FUNDED[0], 1), row(7, PARTNER_TEST[0], 1), row(5, B, 1, "some-seller"), row(6, B, 1, "gas-now", "pending")];
     expect(countable(rows, new Set(["gas-now"]), 1).map((r: { id: number }) => r.id)).toEqual([2]);
   });
 

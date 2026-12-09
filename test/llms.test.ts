@@ -15,6 +15,7 @@ describe("/llms.txt", () => {
     expect(txt).toContain("If the tool fails after you signed, the payment is not settled");
     expect(txt).toContain("x-siro-fail-test: 1");
     expect(txt).toContain("authorizationState(from, nonce)");
+    expect(txt).toContain("TOLLA Pass");
   });
 });
 
