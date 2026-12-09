@@ -19,6 +19,8 @@ describe("featured partners", () => {
     expect(matchFeatured("NVDA stock token pools").map((f) => f.partner)).toContain("Bucks");
     expect(matchFeatured("where do the v4 hook fees go").map((f) => f.url)).toContain("https://bucks-check.vercel.app/undertow");
     expect(matchFeatured("hooked on stocks")).toEqual([]);
+    expect(matchFeatured("should I buy or sell NVDA, any trade call?").map((f) => f.partner)).toContain("Omen");
+    expect(matchFeatured("omens and portents").map((f) => f.partner)).not.toContain("Omen");
   });
 
   it("read the price and networks from a v2 402", () => {

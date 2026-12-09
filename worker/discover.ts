@@ -67,6 +67,15 @@ export const FEATURED: { partner: string; name: string; url: string; method?: "G
     input: { token: "0x...", chain: "rh" },
     words: ["hook", "hooks", "v4 hook", "uniswap v4", "fee split", "where fees go", "fee recipient", "trading fees", "who gets the fees"],
   },
+  // 402 read 9 Dec (UTC): Omen takes 0.05 USDG on 4663, POST {"symbol"}, charged only when a call is delivered.
+  {
+    partner: "Omen",
+    name: "Trade call on a Robinhood Chain stock token: BUY, SELL or WAIT with entry, invalidation and risk",
+    url: "https://omenagent.com/api/ask/paid",
+    method: "POST",
+    input: { symbol: "NVDA" },
+    words: ["omen", "trade call", "trade calls", "trading call", "buy or sell", "should i buy", "should i sell", "trade signal", "trade signals", "trading signal", "trading signals", "entry and invalidation"],
+  },
 ];
 const PROBE_FOR = 600;
 /** A failed probe (timeout, cold start, no payable 402) is retried after a minute, not after ten. */
@@ -126,7 +135,7 @@ export async function featured(env: Env, query: string): Promise<Service[]> {
   const found = await Promise.all(
     matchFeatured(query).map(async (f): Promise<Service | null> => {
       const s = await probe(f.url, f.method);
-      return s?.payable ? { ...s, input: s.input ?? f.input ?? null, name: `${f.name} (${f.partner})`, featured: f.partner } : null;
+      return s?.payable ? { ...s, method: f.method ?? s.method, input: s.input ?? f.input ?? null, name: `${f.name} (${f.partner})`, featured: f.partner } : null;
     }),
   );
   const out = found.filter((s): s is Service => s !== null);
