@@ -7,6 +7,14 @@
 export const TEAM = ["0x77875ca3e5077493d8b2d4f273d7d4a740da70ad", "0xa6f3f0702ccc817436983e78250df00b28d4ba17"];
 // Wallets Siro paid (the MVA field test, 4 Dec 2026): their calls are Siro's own money coming back.
 export const FUNDED = ["0x33d6112f2f3bcd2a476bd9c13208e4c632be2d0a", "0x3af7e56541264df9059a43cfd8e9e205bc7e56b4"];
+// Partner test wallets (TOLLA Network, TOLLA Pass integration, Dec 2026): a partner testing its wallet is not outside usage.
+export const PARTNER_TEST = [
+  "0xb217ab05ea20e0e5f53d44560ffdf8a445fdf43c",
+  "0x24620eb4e3e8f0f6d520ca01e7f50f58c40517c1",
+  "0xd55a1c70940ced83cc0654d30e136c922cf6e9a5",
+  "0xeb586a59740a59ef0c70cdd288f92aee5cc57ed6",
+  "0x12e0223287d5871420ab9e1ae815ff8e1aaed907",
+];
 export const BUY_SHARE = 0.5;
 export const BURN_SHARE = 0.6;
 export const REBATE_SHARE = 0.4;
@@ -20,7 +28,7 @@ const round6 = (n) => Math.round(n * 1e6) / 1e6;
 export function countable(rows, toolIds, lastId) {
   return rows.filter((r) => {
     const payer = r.payer.toLowerCase();
-    return r.id > lastId && r.status === "confirmed" && toolIds.has(r.resource) && !TEAM.includes(payer) && !FUNDED.includes(payer);
+    return r.id > lastId && r.status === "confirmed" && toolIds.has(r.resource) && !TEAM.includes(payer) && !FUNDED.includes(payer) && !PARTNER_TEST.includes(payer);
   });
 }
 
@@ -56,7 +64,7 @@ export function lastPayers(rows, toolIds, n) {
   const out = [];
   for (const r of rows.slice().sort((a, b) => b.id - a.id)) {
     const p = r.payer.toLowerCase();
-    if (r.status !== "confirmed" || !toolIds.has(r.resource) || TEAM.includes(p) || FUNDED.includes(p) || !evm(p) || out.includes(p)) continue;
+    if (r.status !== "confirmed" || !toolIds.has(r.resource) || TEAM.includes(p) || FUNDED.includes(p) || PARTNER_TEST.includes(p) || !evm(p) || out.includes(p)) continue;
     out.push(p);
     if (out.length === n) break;
   }
