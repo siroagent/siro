@@ -2,6 +2,10 @@
 
 Dates are UTC.
 
+## 2026-12-11
+
+- Every request from Siro to Replicate now stops at the tool's deadline. Before, a request that never answered held the paid call open until the payer's client gave up after 300 s (seen on GPT-5.6 Luna and Sol, 10 December). Now the payer gets `render_timeout` and "You were not charged" within the deadline, and the job is cancelled. Nothing settled in either case.
+
 ## 2026-12-06 (buyback)
 
 - First Sunday buyback: $100 bought 15,412,407.53 $SIRO. $0.56 came from what outside wallets paid since 4 December; the team added $99.44 from the dev wallet, listed in the run as a boost apart from revenue. 9,247,518.5 $SIRO burned; the 8 newest outside wallets that paid for a tool each got 766,299.51 $SIRO (one of them also its usage rebate). Every transaction is in `/api/burns`. `tools/buyback.mjs plan --total <usd> --reward-last <n> --boost-burn <share>` plans a boost like this, and the runs table on `/siro` shows what the team added.
