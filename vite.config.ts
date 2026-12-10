@@ -19,6 +19,7 @@ export default defineConfig({
             guideMemoria: "guide-memoria.html",
             privacy: "privacy.html",
             sell: "sell.html",
+            start: "start.html",
             notFound: "404.html",
           },
         },

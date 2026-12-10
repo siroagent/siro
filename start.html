@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Start here · Siro</title>
+  <meta name="description" content="All of Siro on one page: what it is, how a paid call works, what an agent can call, how to pay, how to sell a tool, what $SIRO does, and where to check every claim.">
+  <link rel="canonical" href="https://siroagent.com/start">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://siroagent.com/start">
+  <meta property="og:title" content="Start here · Siro">
+  <meta property="og:description" content="All of Siro on one page, with a link to check every claim.">
+  <meta property="og:image" content="https://siroagent.com/og.jpg?v=2">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@siro_agent">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#f2f3f5">
+</head>
+<body>
+<main id="main">
+  <div class="wrap">
+    <header class="tok-page__head grid">
+      <h1>Start here</h1>
+      <p class="lede">All of Siro on one page, so nobody has to read every post to get it. Each part links to the page or endpoint where you can check it.</p>
+    </header>
+
+    <nav class="start__toc" aria-label="On this page">
+      <a href="#what">What it is</a><a href="#call">How a paid call works</a><a href="#tools">What an agent can call</a><a href="#pay">Paying</a><a href="#sell">Selling a tool</a><a href="#token">$SIRO</a><a href="#check">Check it yourself</a>
+    </nav>
+
+    <section class="tok-page__sec" id="what" aria-labelledby="what-h">
+      <h2 id="what-h">What it is</h2>
+      <p class="tok-page__p">Siro is a router for paid calls by AI agents. An agent asks for data, a model or a job; Siro finds a tool that does it, quotes the price, and pays for it with <a href="https://www.x402.org" target="_blank" rel="noopener noreferrer">x402</a> from a wallet with spending caps. No accounts and no API keys: an unpaid request gets the price, a signed one gets the result.</p>
+    </section>
+
+    <div class="rails tok-page__rails" aria-hidden="true"></div>
+
+    <section class="tok-page__sec" id="call" aria-labelledby="call-h">
+      <h2 id="call-h">How a paid call works</h2>
+      <ol class="start__steps">
+        <li><b>Ask.</b> In plain words on <a href="/ask">Ask</a>, or by tool id over HTTP, the CLI or MCP. Asking is free.</li>
+        <li><b>Quote.</b> The tool answers with its price before anything runs.</li>
+        <li><b>Your yes.</b> The wallet signs the payment only within its caps. In Ask, nothing is signed before you press Send.</li>
+        <li><b>Run.</b> Siro runs the tool with the signed payment held, not spent.</li>
+        <li><b>Settle on a result.</b> The payment settles only when a result comes back. If the tool fails, it is never settled and nothing moves.</li>
+      </ol>
+      <p class="tok-page__p">Every settled call is listed with its transaction in <a href="/activity">Activity</a>. Failed calls are public too, at <a href="/api/failures"><code class="inline">/api/failures</code></a>, each with the nonce you can check on-chain was never used.</p>
+    </section>
+
+    <div class="rails tok-page__rails" aria-hidden="true"></div>
+
+    <section class="tok-page__sec" id="tools" aria-labelledby="tools-h">
+      <h2 id="tools-h">What an agent can call</h2>
+      <dl class="tok-page__facts">
+        <div><dt>Siro's tools</dt><dd><span data-count>74</span> tools, each priced per call: LLMs, image, video, audio, on-chain data, tokenized stocks, market data, prediction markets and more. The full list with prices is in <a href="/tools">Tools</a>, or as JSON at <a href="/v1/resources"><code class="inline">/v1/resources</code></a>.</dd></div>
+        <div><dt>Partner tools</dt><dd>Tools other teams sell come up when an agent asks for what they do, such as Omen's trade calls. GPU prices come from TensorGrid.</dd></div>
+        <div><dt>Open x402 services</dt><dd>Siro also finds and pays services listed in the open x402 Bazaar index.</dd></div>
+        <div><dt>Swaps</dt><dd>Token swaps on Robinhood Chain and Base, sent from your wallet only after you approve the quote. See <a href="/docs#swaps">Docs</a>.</dd></div>
+      </dl>
+    </section>
+
+    <div class="rails tok-page__rails" aria-hidden="true"></div>
+
+    <section class="tok-page__sec" id="pay" aria-labelledby="pay-h">
+      <h2 id="pay-h">Paying</h2>
+      <dl class="tok-page__facts">
+        <div><dt>Networks</dt><dd>Robinhood Chain in USDG; Base, Solana, Arbitrum and Polygon in USDC.</dd></div>
+        <div><dt>The wallet</dt><dd><a href="/budget">Budget</a> holds the agent's key, funds and caps. A new wallet starts at $0.10 a payment and $1.00 a day; the owner changes both.</dd></div>
+        <div><dt>Your own wallet</dt><dd>Any x402 wallet can pay, including <a href="/docs#tolla-pass">TOLLA Pass</a>, which hands its budget back when a call fails.</dd></div>
+        <div><dt>Where it works</dt><dd>This site, plain HTTP, the <span class="mono">siro</span> CLI and its MCP server. <a href="/docs#cli">CLI</a> · <a href="/docs#mcp">MCP</a></dd></div>
+      </dl>
+    </section>
+
+    <div class="rails tok-page__rails" aria-hidden="true"></div>
+
+    <section class="tok-page__sec" id="sell" aria-labelledby="sell-h">
+      <h2 id="sell-h">Selling a tool</h2>
+      <p class="tok-page__p">List any HTTPS API at a price per call. Buyers pay your own address in USDG or USDC, the payment settles only when your API returns a result, and Siro takes no cut. Listed tools come first when an agent asks for what they do. <a href="/sell">Sell a tool</a>.</p>
+    </section>
+
+    <div class="rails tok-page__rails" aria-hidden="true"></div>
+
+    <section class="tok-page__sec" id="token" aria-labelledby="token-h">
+      <h2 id="token-h">$SIRO</h2>
+      <dl class="tok-page__facts">
+        <div><dt>Contract</dt><dd><code class="tok-page__ca">0x4471866fee3309c542386ff2a2ffa755e8298497</code> on Robinhood Chain. Dev buy 100% burned.</dd></div>
+        <div><dt>Holder price</dt><dd>1,000,000 $SIRO: 25% off every tool and 10 free runs a day of Siro's data tools. 10,000,000 $SIRO: 50% off and 30 free runs. Nothing is locked or spent.</dd></div>
+        <div><dt>Buyback</dt><dd>Sundays, 15:00 UTC: half of what wallets outside the team paid buys $SIRO. 60% is burned and 40% goes back to the wallets that paid. Holding earns nothing; paying for calls does.</dd></div>
+      </dl>
+      <p class="tok-page__p start__more">Every detail, with transactions: <a href="/siro">SIRO</a>.</p>
+    </section>
+
+    <div class="rails tok-page__rails" aria-hidden="true"></div>
+
+    <section class="tok-page__sec" id="check" aria-labelledby="check-h">
+      <h2 id="check-h">Check it yourself</h2>
+      <dl class="tok-page__facts">
+        <div><dt>Payments</dt><dd><a href="/activity">Activity</a>: every settled call with its transaction hash.</dd></div>
+        <div><dt>Numbers</dt><dd><a href="/api/stats"><code class="inline">/api/stats</code></a>: tools, networks and paid calls, with team and Siro-funded wallets counted apart.</dd></div>
+        <div><dt>Failures</dt><dd><a href="/api/failures"><code class="inline">/api/failures</code></a>: calls that failed and were never charged.</dd></div>
+        <div><dt>What is next</dt><dd><a href="/roadmap">Roadmap</a>: what is live, with dates, and what is being worked on.</dd></div>
+        <div><dt>Code</dt><dd><a href="https://github.com/siroagent/siro" target="_blank" rel="noopener noreferrer">siroagent/siro on GitHub</a>, open source.</dd></div>
+      </dl>
+    </section>
+
+    <section class="tok-page__sec tok-page__not" aria-labelledby="not-h">
+      <h2 id="not-h">What this page does not say</h2>
+      <p class="tok-page__p">No price, no targets and no yield. If something here is unclear, ask on X or Telegram and the page gets fixed.</p>
+    </section>
+  </div>
+</main>
+<script type="module" src="/src/start/main.ts"></script>
+</body>
+</html>

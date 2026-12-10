@@ -257,7 +257,7 @@ app.get("/api/burns", async (c) => {
 });
 
 // Clean URLs for the multi-page site.
-const PAGES: Record<string, string> = { "/ask": "/ask.html", "/budget": "/budget.html", "/tools": "/tools.html", "/activity": "/activity.html", "/docs": "/docs.html", "/roadmap": "/shipped.html", "/siro": "/siro.html", "/guides/memoria": "/guide-memoria.html", "/sell": "/sell.html", "/privacy": "/privacy.html" };
+const PAGES: Record<string, string> = { "/ask": "/ask.html", "/budget": "/budget.html", "/tools": "/tools.html", "/activity": "/activity.html", "/docs": "/docs.html", "/roadmap": "/shipped.html", "/siro": "/siro.html", "/guides/memoria": "/guide-memoria.html", "/sell": "/sell.html", "/start": "/start.html", "/privacy": "/privacy.html" };
 for (const [path, file] of Object.entries(PAGES)) {
   app.get(path, (c) => c.env.ASSETS.fetch(new URL(file, c.req.url)));
 }
