@@ -69,13 +69,19 @@ const headers = (env: Env, wait?: number) => ({
   ...(wait ? { prefer: `wait=${wait}` } : {}),
 });
 
-async function call(id: string, url: string, init: RequestInit): Promise<any> {
-  let res: Response;
+/** fetch with a hard stop. Workers' fetch has no timeout of its own, so a Replicate request that never answers
+ *  would hold the paid call open past every deadline and the payer would only see their client give up. */
+export async function fetchWithin(url: string, init: RequestInit, ms: number): Promise<Response> {
   try {
-    res = await fetch(url, init);
-  } catch {
+    return await fetch(url, { ...init, signal: AbortSignal.timeout(Math.max(1, ms)) });
+  } catch (e) {
+    if ((e as any)?.name === "TimeoutError" || (e as any)?.name === "AbortError") throw new Fail(504, "render_timeout", "The model took too long and the job was cancelled. You were not charged.");
     throw new Fail(502, "model_failed", "Could not reach the model. You were not charged.");
   }
+}
+
+async function call(id: string, url: string, init: RequestInit, ms: number): Promise<any> {
+  const res = await fetchWithin(url, init, ms);
   const j: any = await res.json().catch(() => null);
   if (!res.ok) throw upstreamFail(id, res.status, j?.detail ?? j?.title);
   return j;
@@ -83,17 +89,24 @@ async function call(id: string, url: string, init: RequestInit): Promise<any> {
 
 /** Create the prediction and hold for up to 60 s; anything slower is polled until the deadline. */
 async function predict(env: Env, r: Resource, input: Record<string, unknown>): Promise<any> {
-  let p = await call(r.id, `https://api.replicate.com/v1/models/${r.model}/predictions`, { method: "POST", headers: headers(env, 60), body: JSON.stringify({ input }) });
   const deadline = Date.now() + (r.slow ? DEADLINE_MS.slow : r.think ? DEADLINE_MS.think : DEADLINE_MS.quick);
+  const left = () => deadline - Date.now();
+  // Every request to Replicate stops at the deadline too, so a request that hangs can't outlive the payment window.
+  let p = await call(r.id, `https://api.replicate.com/v1/models/${r.model}/predictions`, { method: "POST", headers: headers(env, 60), body: JSON.stringify({ input }) }, Math.min(70_000, left()));
   let wait = 2000;
   while (p.status === "starting" || p.status === "processing") {
-    if (Date.now() > deadline) {
+    if (left() <= 0) {
       if (p.urls?.cancel) fetch(p.urls.cancel, { method: "POST", headers: headers(env) }).catch(() => {});
       throw new Fail(504, "render_timeout", "The model took too long and the job was cancelled. You were not charged.");
     }
-    await new Promise((ok) => setTimeout(ok, wait));
+    await new Promise((ok) => setTimeout(ok, Math.min(wait, Math.max(0, left()))));
     wait = Math.min(6000, wait + 1000);
-    p = await call(r.id, p.urls.get, { headers: headers(env) });
+    try {
+      p = await call(r.id, p.urls.get, { headers: headers(env) }, Math.min(15_000, Math.max(1, left())));
+    } catch (e) {
+      if (p.urls?.cancel) fetch(p.urls.cancel, { method: "POST", headers: headers(env) }).catch(() => {});
+      throw e;
+    }
   }
   if (p.status !== "succeeded") throw upstreamFail(r.id, /safety|nsfw|flagged|sensitive|copyright/i.test(String(p.error)) ? 422 : 502, p.error);
   console.log(JSON.stringify({ event: "upstream_cost", provider: "replicate", resource: r.id, price: r.price, predictSeconds: p.metrics?.predict_time ?? null }));
