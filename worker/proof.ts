@@ -7,6 +7,17 @@ import { client } from "./onchain";
 
 /** Wallets the Siro team pays from. Their calls are tests and demos, so their results are public. */
 export const PROOF_PAYERS = new Set(["0x77875ca3e5077493d8b2d4f273d7d4a740da70ad", "0xa6f3f0702ccc817436983e78250df00b28d4ba17"]);
+/** Wallets Siro paid (the MVA field test, 4 Dec 2026): their calls are Siro's own money coming back. Same list as tools/buyback-core.mjs. */
+export const FUNDED_PAYERS = new Set(["0x33d6112f2f3bcd2a476bd9c13208e4c632be2d0a", "0x3af7e56541264df9059a43cfd8e9e205bc7e56b4"]);
+/** Partner test wallets (TOLLA Pass integration, Dec 2026): a partner testing its wallet is not outside usage. Same list as tools/buyback-core.mjs. */
+export const PARTNER_TEST_PAYERS = new Set([
+  "0xb217ab05ea20e0e5f53d44560ffdf8a445fdf43c",
+  "0x24620eb4e3e8f0f6d520ca01e7f50f58c40517c1",
+  "0xd55a1c70940ced83cc0654d30e136c922cf6e9a5",
+  "0xeb586a59740a59ef0c70cdd288f92aee5cc57ed6",
+  "0x12e0223287d5871420ab9e1ae815ff8e1aaed907",
+]);
+const NOT_OUTSIDE = new Set([...PROOF_PAYERS, ...FUNDED_PAYERS, ...PARTNER_TEST_PAYERS]);
 const MAX_PROOF_BYTES = 65_536;
 
 export type ResultReceipt = { sha: string; bytes: number; kind: "text" | "image" | "video" | "audio" | "data"; json: string; mediaKey: string | null };
@@ -65,11 +76,12 @@ export async function confirmPending(env: Env, max = 10) {
 }
 
 /**
- * The same totals without the Siro team's own wallets (PROOF_PAYERS). `returning` = wallets that paid on 2+ UTC days.
+ * The same totals without the Siro team's own wallets, wallets Siro funded and partner test wallets, the same
+ * wallets the weekly buyback leaves out. `returning` = wallets that paid on 2+ UTC days.
  * The largest wallet is also taken out, so no single payer can carry the picture unseen.
  */
 export function outsideTeam(rows: { payer: string; calls: number; amount: number; days: number }[]) {
-  const out = rows.filter((r) => !PROOF_PAYERS.has(r.payer.toLowerCase()));
+  const out = rows.filter((r) => !NOT_OUTSIDE.has(r.payer.toLowerCase()));
   const sum = (xs: typeof out) => ({ payers: xs.length, paidCalls: xs.reduce((a, r) => a + r.calls, 0), volumeUsd: xs.reduce((a, r) => a + r.amount, 0) / 1e6 });
   const all = sum(out);
   const top = out.reduce<(typeof out)[number] | null>((a, r) => (!a || r.amount > a.amount ? r : a), null);

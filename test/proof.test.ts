@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { PROOF_PAYERS, mediaKeyOf, outsideTeam, resultReceipt } from "../worker/proof";
+import { FUNDED_PAYERS, PARTNER_TEST_PAYERS, PROOF_PAYERS, mediaKeyOf, outsideTeam, resultReceipt } from "../worker/proof";
+import { FUNDED, PARTNER_TEST, TEAM } from "../tools/buyback-core.mjs";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -61,6 +62,19 @@ describe("outsideTeam", () => {
     expect(o).toMatchObject({ payers: 3, paidCalls: 84, volumeUsd: 11, returning: 2 });
     expect(o.largestShare).toBeCloseTo(7 / 11);
     expect(o.withoutLargest).toEqual({ payers: 2, paidCalls: 34, volumeUsd: 4 });
+  });
+  it("leaves out funded and partner test wallets, like the buyback", () => {
+    const o = outsideTeam([
+      { payer: [...FUNDED_PAYERS][0], calls: 2, amount: 2_000, days: 1 },
+      { payer: [...PARTNER_TEST_PAYERS][0].toUpperCase(), calls: 1, amount: 1_000, days: 1 },
+      { payer: "0xaaa", calls: 1, amount: 1_000, days: 1 },
+    ]);
+    expect(o).toMatchObject({ payers: 1, paidCalls: 1 });
+  });
+  it("uses the same wallet lists as the buyback tool", () => {
+    expect([...PROOF_PAYERS].sort()).toEqual([...TEAM].sort());
+    expect([...FUNDED_PAYERS].sort()).toEqual([...FUNDED].sort());
+    expect([...PARTNER_TEST_PAYERS].sort()).toEqual([...PARTNER_TEST].sort());
   });
   it("is all zeros with no outside payer", () => {
     const o = outsideTeam([{ payer: team[1], calls: 3, amount: 31_000, days: 1 }]);
