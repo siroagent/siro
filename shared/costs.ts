@@ -84,6 +84,7 @@ export const RATES: Record<string, Rate> = {
 
   // ---- Octio: CREDIT per successful call (www.octio.xyz/openapi.json, read 5 Dec 2026). Counted 1:1 as USD; CREDIT
   // bought at about $0.51 on 5 Dec, so this overstates the cost rather than understating it. ----
+  "octio/markets-snapshot": { perCall: 0.003 }, // read 10 Dec 2026 (meta.charged on a live call)
   "octio/markets-indicator": { perCall: 0.001 },
   "octio/options-summary": { perCall: 0.002 },
   "octio/options-expected-move": { perCall: 0.002 },

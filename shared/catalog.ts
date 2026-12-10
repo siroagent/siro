@@ -502,6 +502,23 @@ export const RESOURCES: Resource[] = [
 
   // Market data (Octio). Prices come from Hyperliquid perpetuals and Deribit options, paid from Siro's CREDIT balance.
   {
+    id: "market-snapshot",
+    name: "Market Snapshot",
+    category: "markets",
+    price: "0.01",
+    summary: "One call for the whole picture: price, 24h change, volume, open interest and funding, with RSI 14, MACD, EMA 20/50/200, SMA, Bollinger and ATR, plus plain flags like price above EMA200. Crypto, US and Japan stocks, indexes, commodities and FX. Prices are Hyperliquid perpetuals, not exchange quotes.",
+    provider: "Siro · Octio",
+    via: "octio",
+    model: "octio/markets-snapshot",
+    returns: "{ symbol, name, asset_class, interval, as_of, stale, source, price: { mark, change_24h_pct, volume_24h_usd, open_interest_usd, funding_annualized_pct }, indicators: { rsi_14, macd, ema_20, ema_50, ema_200, sma_20, sma_50, bbands, atr_14 }, flags }",
+    fields: [
+      { name: "symbol", type: "enum", required: true, description: "Market. Crypto, US and Japan stocks (SOFTBANK, KIOXIA), indexes (SP500, XYZ100, JP225), commodities and FX (JPY = USD/JPY, EUR = EUR/USD).", options: ["BTC", "ETH", "SOL", "XRP", "HYPE", "BNB", "DOGE", "NVDA", "AAPL", "MSFT", "GOOGL", "AMZN", "META", "TSLA", "AMD", "MU", "COIN", "MSTR", "HOOD", "PLTR", "INTC", "TSM", "SOFTBANK", "KIOXIA", "SP500", "XYZ100", "JP225", "GOLD", "SILVER", "CL", "BRENTOIL", "NATGAS", "JPY", "EUR"], example: "BTC" },
+      { name: "interval", type: "enum", description: "Candle interval for the indicators, 4h by default.", options: ["15m", "1h", "4h", "1d", "1w"], example: "4h" },
+      { name: "closed_only", type: "enum", description: "yes: indicators from closed candles only. no (default): the candle still forming counts, as charts do.", options: ["yes", "no"], example: "no" },
+    ],
+    tags: ["market snapshot", "price", "funding", "open interest", "rsi", "macd", "ema", "technical analysis", "crypto", "stocks", "trading"],
+  },
+  {
     id: "market-indicator",
     name: "Market Indicator",
     category: "markets",

@@ -4,6 +4,7 @@ Dates are UTC.
 
 ## 2026-12-11
 
+- New tool Market Snapshot (`market-snapshot`, $0.01) from Octio: price, 24h change, volume, open interest and funding, with RSI 14, MACD, EMA 20/50/200, SMA, Bollinger, ATR and plain flags, in one call. Covers crypto, US and Japan stocks, indexes, commodities and FX; prices are Hyperliquid perpetuals, not exchange quotes. Catalog now 75 tools.
 - Every request from Siro to Replicate now stops at the tool's deadline. Before, a request that never answered held the paid call open until the payer's client gave up after 300 s (seen on GPT-5.6 Luna and Sol, 10 December). Now the payer gets `render_timeout` and "You were not charged" within the deadline, and the job is cancelled. Nothing settled in either case.
 
 ## 2026-12-06 (buyback)
