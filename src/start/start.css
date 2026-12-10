@@ -1,0 +1,56 @@
+/* Start here: one page that sums up Siro. Set like SIRO (bench, hairline facts); adds the jump list and the
+   numbered call steps. */
+
+.start__toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0 0 56px;
+  padding: 12px 0;
+  border-top: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
+}
+.start__toc a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink-2);
+}
+
+.start__steps {
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  max-width: 48em;
+}
+.start__steps li {
+  counter-increment: step;
+  position: relative;
+  padding: 14px 0 14px 3rem;
+  border-bottom: 1px solid var(--hair);
+  color: var(--ink-2);
+}
+.start__steps li::before {
+  content: counter(step, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  top: 14px;
+  font: 15px/1.9 var(--mono);
+  color: var(--label);
+}
+.start__steps b {
+  color: var(--ink);
+}
+.start__more {
+  margin-top: 16px;
+}
+
+@media (max-width: 560px) {
+  .start__toc {
+    gap: 0 16px;
+  }
+  .start__steps li {
+    padding-left: 2.25rem;
+  }
+}
