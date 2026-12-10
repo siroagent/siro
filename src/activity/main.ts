@@ -271,9 +271,9 @@ function paintSum() {
     sumEl.innerHTML = `${n(s.paidCalls, "paid call", "paid calls")} settled so far, ${paid}, ${nets}.`;
   }
   const o = s.outside;
-  // Beside the full total, never instead of it: the team's own wallets taken out, then the largest outside wallet too.
+  // Beside the full total, never instead of it: team, Siro-funded and partner test wallets taken out, then the largest outside wallet too.
   outEl.innerHTML = o?.paidCalls
-    ? `Outside the team: ${n(o.paidCalls, "paid call", "paid calls")} from ${n(o.payers, "wallet", "wallets")}, <span class="live-num">${dollars(o.volumeUsd)}</span>. ${n(o.returning, "wallet", "wallets")} paid again on another day. The largest one is ${Math.round(o.largestShare * 100)}% of that volume; without it, ${n(o.withoutLargest.paidCalls, "call", "calls")} from ${n(o.withoutLargest.payers, "wallet", "wallets")}, <span class="live-num">${dollars(o.withoutLargest.volumeUsd)}</span>.`
+    ? `Outside the team (team, Siro-funded and partner test wallets left out): ${n(o.paidCalls, "paid call", "paid calls")} from ${n(o.payers, "wallet", "wallets")}, <span class="live-num">${dollars(o.volumeUsd)}</span>. ${n(o.returning, "wallet", "wallets")} paid again on another day. The largest one is ${Math.round(o.largestShare * 100)}% of that volume; without it, ${n(o.withoutLargest.paidCalls, "call", "calls")} from ${n(o.withoutLargest.payers, "wallet", "wallets")}, <span class="live-num">${dollars(o.withoutLargest.volumeUsd)}</span>.`
     : "";
   sumNote.innerHTML = `From <span class="mono">/api/stats</span>, read ${clock(view.statsAt)} UTC.${view.statsFailed ? " The latest read failed, so this is the last one that came back." : ""}`;
 }
