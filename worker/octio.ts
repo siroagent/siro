@@ -11,6 +11,10 @@ const TIMEOUT_MS = 20_000;
 
 /** Octio path and the query each tool sends. Input names match the catalog fields. */
 const ROUTES: Record<string, { path: string; query: (i: Input) => Record<string, string | number | undefined> }> = {
+  "market-snapshot": {
+    path: "/markets/snapshot",
+    query: (i) => ({ symbol: i.symbol as string, interval: i.interval as string | undefined, closed_only: i.closed_only === "yes" ? "true" : undefined }),
+  },
   "market-indicator": {
     path: "/markets/indicator",
     query: (i) => ({ symbol: i.symbol as string, indicator: i.indicator as string, interval: i.interval as string | undefined, period: i.period as number | undefined, limit: i.limit as number | undefined }),
