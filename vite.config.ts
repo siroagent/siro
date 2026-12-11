@@ -20,6 +20,7 @@ export default defineConfig({
             privacy: "privacy.html",
             sell: "sell.html",
             start: "start.html",
+            signals: "signals.html",
             notFound: "404.html",
           },
         },

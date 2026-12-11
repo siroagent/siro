@@ -36,6 +36,8 @@
     // Public half of mcp-registry/key.pem: proves to the official MCP Registry that we own siroagent.com.
     "MCP_REGISTRY_PUBKEY": "iK6LjlXUlE1v/rR3DbsxLwVpXFeqrTMsV7rQOi+I8Cw="
   },
+  // Stock Token Signal track record: watchlist at 15:00 UTC on weekdays, grading every hour (worker/signals.ts).
+  "triggers": { "crons": ["0 15 * * 1-5", "10 * * * *"] },
   "limits": { "cpu_ms": 60000 },
   "observability": { "enabled": true }
 }

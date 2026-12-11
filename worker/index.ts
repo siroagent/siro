@@ -1,4 +1,5 @@
 import { Hono, type Context } from "hono";
+import { FLAT_PCT, HORIZON_S, WATCHLIST, onCron, summarize, type Row as SignalRow } from "./signals";
 import { FAILURES_MAX, listFailures } from "./failures";
 import { holder } from "./holder";
 import { secureHeaders } from "hono/secure-headers";
@@ -256,8 +257,30 @@ app.get("/api/burns", async (c) => {
   return new Response(res.body, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", "access-control-allow-origin": "*" } });
 });
 
+// Stock Token Signal track record: every signal with the price it started from and its grade 24 hours later.
+app.get("/api/signals", async (c) => {
+  const limit = Math.min(Math.max(Number(c.req.query("limit")) || 200, 1), 1000);
+  const rows = await c.env.DB.prepare("SELECT * FROM signal_log ORDER BY at DESC, id DESC LIMIT ?").bind(limit).all<SignalRow>();
+  const all = await c.env.DB.prepare("SELECT stance, result, move_pct FROM signal_log").all<Pick<SignalRow, "stance" | "result" | "move_pct">>();
+  c.header("Cache-Control", "public, max-age=120");
+  c.header("Access-Control-Allow-Origin", "*");
+  return c.json({
+    rules: { horizonHours: HORIZON_S / 3600, flatBelowPct: FLAT_PCT, watchlist: WATCHLIST, watchlistRun: "weekdays 15:00 UTC", price: "on-chain DEX price of the token, else the Chainlink reference; graded on the same source it started from" },
+    summary: summarize(all.results),
+    rows: rows.results.map((r) => ({ ...r, risks: safeList(r.risks) })),
+  });
+});
+const safeList = (s: string) => {
+  try {
+    const v = JSON.parse(s);
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+};
+
 // Clean URLs for the multi-page site.
-const PAGES: Record<string, string> = { "/ask": "/ask.html", "/budget": "/budget.html", "/tools": "/tools.html", "/activity": "/activity.html", "/docs": "/docs.html", "/roadmap": "/shipped.html", "/siro": "/siro.html", "/guides/memoria": "/guide-memoria.html", "/sell": "/sell.html", "/start": "/start.html", "/privacy": "/privacy.html" };
+const PAGES: Record<string, string> = { "/ask": "/ask.html", "/budget": "/budget.html", "/tools": "/tools.html", "/activity": "/activity.html", "/docs": "/docs.html", "/roadmap": "/shipped.html", "/siro": "/siro.html", "/guides/memoria": "/guide-memoria.html", "/sell": "/sell.html", "/start": "/start.html", "/signals": "/signals.html", "/privacy": "/privacy.html" };
 for (const [path, file] of Object.entries(PAGES)) {
   app.get(path, (c) => c.env.ASSETS.fetch(new URL(file, c.req.url)));
 }
@@ -320,4 +343,10 @@ app.onError((err, c) => {
   return c.req.path.startsWith("/api/") || c.req.path.startsWith("/v1/") ? c.json({ error: "internal" }, 500) : c.text("Something broke on our side.", 500);
 });
 
-export default app;
+export default {
+  fetch: app.fetch,
+  // Stock Token Signal track record: weekday watchlist run and hourly grading (worker/signals.ts).
+  scheduled(event, env, ctx) {
+    ctx.waitUntil(onCron(env, event.cron).catch((e) => console.error(JSON.stringify({ event: "cron", cron: event.cron, err: String(e) }))));
+  },
+} satisfies ExportedHandler<Env>;

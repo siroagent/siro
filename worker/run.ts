@@ -3,7 +3,8 @@
 import type { Address } from "viem";
 import type { Field, Resource } from "../shared/catalog";
 import { Fail } from "./fail";
-import { cheapestGpu, findMarket, normalizeMarket, predictionMarkets, priceHistory, stockQuote, stockTokens } from "./markets";
+import { cheapestGpu, findMarket, normalizeMarket, predictionMarkets, priceHistory, stockTokens } from "./markets";
+import { recordSignal, stockSignal } from "./signals";
 import { addressOf, contractCheck, gasNow, networkOf, poolList, readToken, tokenMarket, walletBalances } from "./onchain";
 import { premiumReady, runPremium } from "./premium";
 import { runOctio } from "./octio";
@@ -149,7 +150,7 @@ async function chat(env: Env, model: string, system: string | undefined, prompt:
 }
 
 /** Ask for JSON and parse the first object in the answer. */
-async function chatJson<T>(env: Env, model: string, system: string, prompt: string, maxTokens = 1200): Promise<T> {
+export async function chatJson<T>(env: Env, model: string, system: string, prompt: string, maxTokens = 1200): Promise<T> {
   const { text } = await chat(env, model, system, prompt, maxTokens);
   const m = text.match(/\{[\s\S]*\}/);
   if (!m) throw new Fail(502, "model_failed", "The model did not return structured output. You were not charged.");
@@ -179,7 +180,7 @@ async function fetchCapped(env: Env, url: string, accept: string): Promise<{ byt
   return { bytes, type: res.headers.get("content-type") ?? "" };
 }
 
-const FAST_MODEL = "@cf/openai/gpt-oss-120b";
+export const FAST_MODEL = "@cf/openai/gpt-oss-120b";
 
 // ---- Execute ----
 
@@ -369,14 +370,10 @@ export async function execute(env: Env, r: Resource, input: Input): Promise<unkn
     case "stock-tokens":
       return stockTokens(input.query as string | undefined);
     case "stock-signal": {
-      const q = await stockQuote(env, input.symbol as string);
-      const signal = await chatJson<{ stance: string; summary: string; risks: string[] }>(
-        env,
-        FAST_MODEL,
-        'You are a careful analyst of tokenized stocks on Robinhood Chain. The reference is the Chainlink price of the real share (it can lag up to a day when US markets are closed); the DEX price is where the token trades on-chain; premiumPct is DEX vs reference. Reply with JSON only: {"stance":"bullish|neutral|bearish|insufficient data","summary":"2-3 sentences","risks":["short item","..."]}. The stance describes only this data: a premium or discount above 0.5% or a 24h move above 3% can justify bullish or bearish; otherwise say neutral. Mention thin liquidity when it is under $50,000. Use only the numbers given; no outside news or macro context; this is not financial advice.',
-        `Now: ${new Date().toISOString()}\nData:\n${JSON.stringify(q)}`,
-      );
-      return { ...q, signal };
+      const out = await stockSignal(env, input.symbol as string);
+      // Every paid signal goes on the public track record (/signals); a failed write never fails the call.
+      await recordSignal(env, out, "paid").catch((e) => console.error(JSON.stringify({ event: "signal_log", err: String(e) })));
+      return out;
     }
     case "cheapest-gpu":
       return cheapestGpu({ gpu: input.gpu as string | undefined, minVram: input.min_vram as number | undefined, maxPrice: input.max_price as number | undefined, gpus: input.gpus as number | undefined, rentable: input.rentable === "yes", limit: input.limit as number | undefined });
