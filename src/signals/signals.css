@@ -1,0 +1,39 @@
+/* Signal log: set like SIRO and Start here (bench, hairline facts), plus the graded table. */
+
+.sig__wrap {
+  overflow-x: auto;
+}
+.sig__table {
+  min-width: 46rem;
+}
+.sig__table td {
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--hair);
+  vertical-align: top;
+}
+.sig__table .num {
+  text-align: right;
+  padding-right: 20px;
+}
+.sig__sym {
+  font-weight: 600;
+}
+.sig__stance--bullish,
+.sig__res--win {
+  color: var(--settled);
+}
+.sig__stance--bearish,
+.sig__res--loss {
+  color: var(--refused);
+}
+.sig__stance--neutral,
+.sig__stance--insufficient-data,
+.sig__res--flat,
+.sig__res--no-call,
+.sig__res--void,
+.sig__res--pending {
+  color: var(--label);
+}
+.sig__empty {
+  margin-bottom: 0;
+}

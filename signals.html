@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Signal log · Siro</title>
+  <meta name="description" content="Every Stock Token Signal Siro makes, written down with its starting price and graded 24 hours later. Wins and losses both.">
+  <link rel="canonical" href="https://siroagent.com/signals">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://siroagent.com/signals">
+  <meta property="og:title" content="Signal log · Siro">
+  <meta property="og:description" content="Every Stock Token Signal, graded 24 hours later. Wins and losses both.">
+  <meta property="og:image" content="https://siroagent.com/og.jpg?v=2">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@siro_agent">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#f2f3f5">
+</head>
+<body>
+<main id="main">
+  <div class="wrap">
+    <header class="tok-page__head grid">
+      <h1>Signal log</h1>
+      <p class="lede">Every <a href="/tools/stock-signal">Stock Token Signal</a> Siro makes is written here when it is made, with the price it starts from. 24 hours later the code grades it against the same price. Wins and losses both stay. Nothing is edited or removed.</p>
+    </header>
+
+    <noscript><p class="tok-page__p">This page reads the log live and needs JavaScript. The same rows and totals are at <a href="/api/signals">/api/signals</a> as JSON.</p></noscript>
+
+    <section class="tok-page__sec" id="record" aria-labelledby="record-h">
+      <h2 id="record-h">Record so far</h2>
+      <dl class="tok-page__facts sig__sum" aria-live="polite">
+        <div><dt>Calls graded</dt><dd data-sum="calls">Reading</dd></div>
+        <div><dt>Wins and losses</dt><dd data-sum="wl">Reading</dd></div>
+        <div><dt>Average move</dt><dd data-sum="avg">Reading</dd></div>
+        <div><dt>Waiting</dt><dd data-sum="pending">Reading</dd></div>
+      </dl>
+    </section>
+
+    <div class="rails tok-page__rails" aria-hidden="true"></div>
+
+    <section class="tok-page__sec" id="log" aria-labelledby="log-h">
+      <h2 id="log-h">Every signal, newest first</h2>
+      <p class="tok-page__p sig__empty" data-empty hidden>No signals yet. The first watchlist run is on the next weekday at 15:00 UTC.</p>
+      <div class="sig__wrap">
+        <table class="table sig__table" data-rows hidden>
+          <caption class="sr">Stock Token Signals with their grade 24 hours later</caption>
+          <thead>
+            <tr><th scope="col">When (UTC)</th><th scope="col">Stock</th><th scope="col">Stance</th><th scope="col" class="num">Start</th><th scope="col" class="num">24h later</th><th scope="col" class="num">Move</th><th scope="col">Result</th><th scope="col">From</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="rails tok-page__rails" aria-hidden="true"></div>
+
+    <section class="tok-page__sec" id="rules" aria-labelledby="rules-h">
+      <h2 id="rules-h">How it is graded</h2>
+      <dl class="tok-page__facts">
+        <div><dt>What is logged</dt><dd>Every paid Stock Token Signal call, and a run over a fixed watchlist every weekday at 15:00 UTC: <span data-watch>TSLA, NVDA, AAPL, MSFT, AMZN, META, GOOGL, AMD, PLTR, COIN</span>. Started on 12 December 2026.</dd></div>
+        <div><dt>Price</dt><dd>The on-chain price of the stock token on Robinhood Chain. When it has none, the Chainlink price of the real share. The grade uses the same source the signal started from.</dd></div>
+        <div><dt>Win or loss</dt><dd>Bullish wins if the price is up 24 hours later, bearish wins if it is down. A move under 0.25% either way is flat: shown, but not counted as a win or a loss.</dd></div>
+        <div><dt>No call</dt><dd>Neutral and "insufficient data" are logged and their move is shown, but they are not calls.</dd></div>
+        <div><dt>Average move</dt><dd>The mean 24-hour move in the direction each call pointed, over every bullish and bearish call. Fees and slippage are not included.</dd></div>
+        <div><dt>Check it</dt><dd>Rows and totals at <a href="/api/signals"><code class="inline">/api/signals</code></a>. The grading code is <a href="https://github.com/siroagent/siro/blob/main/worker/signals.ts" target="_blank" rel="noopener noreferrer">worker/signals.ts</a> on GitHub.</dd></div>
+      </dl>
+    </section>
+
+    <section class="tok-page__sec tok-page__not" aria-labelledby="not-h">
+      <h2 id="not-h">What this page does not say</h2>
+      <p class="tok-page__p">This is not financial advice, and a past record says nothing certain about the next signal. Stock tokens can trade thin, so a token price can move for reasons the real share does not.</p>
+    </section>
+  </div>
+</main>
+<script type="module" src="/src/signals/main.ts"></script>
+</body>
+</html>

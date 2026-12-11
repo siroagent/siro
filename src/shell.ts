@@ -17,7 +17,7 @@ export const EMAIL = "info@siroagent.com";
 export const GITHUB_URL = "https://github.com/siroagent/siro";
 const GITHUB_ICON = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>`;
 
-export type Page = "home" | "ask" | "tools" | "budget" | "activity" | "docs" | "shipped" | "sell" | "privacy" | "siro" | "start" | "404";
+export type Page = "home" | "ask" | "tools" | "budget" | "activity" | "docs" | "shipped" | "sell" | "privacy" | "siro" | "start" | "signals" | "404";
 
 /** The chrome ball as SVG: sky, horizon band, specular and rim light, lit from the top left. */
 export function ballSvg(size = 24, id = "b") {
@@ -41,6 +41,7 @@ export function ballSvg(size = 24, id = "b") {
 // Where things are. `alias` holds the old names so people who learned them still land right.
 const PAGES: { page: Page; href: string; name: string; what: string; alias: string }[] = [
   { page: "start", href: "/start", name: "Start here", what: "All of Siro on one page, with a link to check every claim.", alias: "overview intro about what is siro summary how it works" },
+  { page: "signals", href: "/signals", name: "Signal log", what: "Every Stock Token Signal, graded 24 hours later. Wins and losses both.", alias: "track record signals results wins losses performance" },
   { page: "ask", href: "/ask", name: "Ask", what: "Chat with the agent. It quotes a price and waits for your yes.", alias: "app chat agent" },
   { page: "tools", href: "/tools", name: "Tools", what: `${RESOURCES.length} paid tools, each priced per call.`, alias: "resources catalog models prices" },
   { page: "budget", href: "/budget", name: "Budget", what: "The agent wallet: key, caps per call and per day, funds.", alias: "wallet caps limits fund" },
@@ -89,6 +90,7 @@ function rail(page: Page) {
         <button class="key key--sm" type="button" aria-expanded="false" aria-controls="more-menu">More</button>
         <div class="more__menu" id="more-menu" hidden>
           <a href="/start"${page === "start" ? ' aria-current="page"' : ""}>Start here<small>${pageOf("start").what}</small></a>
+          <a href="/signals"${page === "signals" ? ' aria-current="page"' : ""}>Signal log<small>${pageOf("signals").what}</small></a>
           <a href="/activity"${page === "activity" ? ' aria-current="page"' : ""}>Activity<small>${pageOf("activity").what}</small></a>
           <a href="/docs"${page === "docs" ? ' aria-current="page"' : ""}>Docs<small>${pageOf("docs").what}</small></a>
           <a href="/roadmap"${page === "shipped" ? ' aria-current="page"' : ""}>Roadmap<small>${pageOf("shipped").what}</small></a>
@@ -165,7 +167,7 @@ function footer() {
       <div class="foot__id"><span class="brand__mark">${MARK}</span><p>Siro routes your agent's paid calls through one capped budget.</p></div>
       <nav class="foot__links" aria-label="Footer">
         <p><span class="label">Use</span><a href="/start">Start here</a><a href="/ask">Ask</a><a href="/tools">Tools</a><a href="/budget">Budget</a></p>
-        <p><span class="label">Check</span><a href="/activity">Activity</a><a href="/roadmap">Roadmap</a><a href="/siro">SIRO</a><a href="/privacy">Privacy</a></p>
+        <p><span class="label">Check</span><a href="/activity">Activity</a><a href="/signals">Signal log</a><a href="/roadmap">Roadmap</a><a href="/siro">SIRO</a><a href="/privacy">Privacy</a></p>
         <p><span class="label">Build</span><a href="/docs">Docs</a><a href="/sell">Sell a tool</a><a href="/v1/resources">Catalog JSON</a><a href="/docs#mcp">MCP</a><a href="/docs#cli">CLI</a><a href="${GITHUB_URL}" target="_blank" rel="noopener noreferrer">Source on GitHub</a></p>
         <p><span class="label">Contact</span><a href="mailto:${EMAIL}">${EMAIL}</a></p>
         <p class="foot__social"><a class="foot__x" href="${GITHUB_URL}" target="_blank" rel="noopener noreferrer" aria-label="Siro source on GitHub (siroagent/siro)" title="siroagent/siro on GitHub">${GITHUB_ICON}</a><a class="foot__x" href="${X_URL}" target="_blank" rel="noopener noreferrer" aria-label="Siro on X (@siro_agent)" title="@siro_agent on X">${X_ICON}</a><a class="foot__x" href="${TELEGRAM_URL}" target="_blank" rel="noopener noreferrer" aria-label="Siro on Telegram" title="Siro community chat on Telegram">${TG_ICON}</a></p>

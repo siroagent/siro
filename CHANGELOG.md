@@ -6,6 +6,7 @@ Dates are UTC.
 
 - Corrected outside-wallet count: `0x2b66…d422` is a team wallet and was counted as outside since 6 December. It no longer counts in `/api/stats` or in the weekly buyback. No past buyback run included it.
 - `/roadmap` counts the 25-wallet goal by person: wallets funded by each other or by the same wallet count once. That makes it about 19 of 25 on 12 December.
+- New `/signals`: the public track record of Stock Token Signal. Every paid signal, plus a weekday watchlist run at 15:00 UTC (TSLA, NVDA, AAPL, MSFT, AMZN, META, GOOGL, AMD, PLTR, COIN), is logged with its starting price and graded 24 hours later on the same price source: bullish or bearish win or lose, a move under 0.25% is flat, neutral is no call. Rows and totals at `/api/signals`; nothing is edited or removed.
 
 ## 2026-12-11
 
