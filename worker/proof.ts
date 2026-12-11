@@ -6,7 +6,7 @@ import type { NetworkKey } from "../shared/catalog";
 import { client } from "./onchain";
 
 /** Wallets the Siro team pays from. Their calls are tests and demos, so their results are public. */
-export const PROOF_PAYERS = new Set(["0x77875ca3e5077493d8b2d4f273d7d4a740da70ad", "0xa6f3f0702ccc817436983e78250df00b28d4ba17"]);
+export const PROOF_PAYERS = new Set(["0x77875ca3e5077493d8b2d4f273d7d4a740da70ad", "0xa6f3f0702ccc817436983e78250df00b28d4ba17", "0x2b66f1a31285782f43c5c3b74ad5e18664abd422"]);
 /** Wallets Siro paid (the MVA field test, 4 Dec 2026): their calls are Siro's own money coming back. Same list as tools/buyback-core.mjs. */
 export const FUNDED_PAYERS = new Set(["0x33d6112f2f3bcd2a476bd9c13208e4c632be2d0a", "0x3af7e56541264df9059a43cfd8e9e205bc7e56b4"]);
 /** Partner test wallets (TOLLA Pass integration, Dec 2026): a partner testing its wallet is not outside usage. Same list as tools/buyback-core.mjs. */
