@@ -2,6 +2,11 @@
 
 Dates are UTC.
 
+## 2026-12-12
+
+- Corrected outside-wallet count: `0x2b66…d422` is a team wallet and was counted as outside since 6 December. It no longer counts in `/api/stats` or in the weekly buyback. No past buyback run included it.
+- `/roadmap` counts the 25-wallet goal by person: wallets funded by each other or by the same wallet count once. That makes it about 19 of 25 on 12 December.
+
 ## 2026-12-11
 
 - New tool Market Snapshot (`market-snapshot`, $0.01) from Octio: price, 24h change, volume, open interest and funding, with RSI 14, MACD, EMA 20/50/200, SMA, Bollinger, ATR and plain flags, in one call. Covers crypto, US and Japan stocks, indexes, commodities and FX; prices are Hyperliquid perpetuals, not exchange quotes. Catalog now 75 tools.
