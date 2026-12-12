@@ -14,8 +14,8 @@ import { client } from "./onchain";
 import { getAddress, type Hex } from "viem";
 import { ed25519 } from "@noble/curves/ed25519";
 import { base58 } from "@scure/base";
-import { giveBackFree, holderTier, readPass, takeFree } from "./holder";
-import { FREE_TOOLS, discounted } from "../shared/holder";
+import { giveBackFree, giveBackGrant, holderTier, passSigner, readPass, takeFree, takeGrant } from "./holder";
+import { FREE_TOOLS, discounted, grantKind } from "../shared/holder";
 import { execute, prepare, routerCheck, routerPick } from "./run";
 import { Meter, metered } from "./meter";
 import { pickSummary } from "../shared/router";
@@ -174,14 +174,35 @@ v1.post("/:id", async (c) => {
   if (!treasury(c.env)) return err(c, 503, "payments_not_configured", "Payments are not switched on yet.");
   if (!premiumReady(c.env, r)) return err(c, 503, "not_live", `${r.name} is listed but not switched on yet. Nothing was charged.`);
 
-  // $SIRO holders: a signed holder pass runs Siro's own data tools free a few times a day.
+  // A signed pass runs a call free in two cases: the wallet has free runs Siro granted it (any tool, counted per
+  // kind), or it is a $SIRO holder calling one of Siro's own data tools (a few a day).
   const passHeader = c.req.header("x-siro-pass");
   if (passHeader && !paying) {
-    if (!FREE_TOOLS.includes(r.id)) return err(c, 403, "not_free", `${r.name} is not one of the free holder tools (${FREE_TOOLS.join(", ")}). Pay for it as usual; holders get their discount.`);
     if (inputError) return err(c, inputError.status, inputError.code, inputError.message);
+    let signer;
+    try {
+      signer = await passSigner(c.env, passHeader);
+    } catch (e) {
+      return err(c, 403, "invalid_pass", (e as Error).message);
+    }
+    const kind = grantKind(r.category);
+    const grantRuns = await takeGrant(c.env, signer, kind);
+    if (grantRuns !== null) {
+      try {
+        if (r.id === ROUTER.id) routerCheck(input!);
+        const result = await execute(c.env, r, input!);
+        console.log(JSON.stringify({ event: "grant_run", resource: r.id, kind, left: grantRuns }));
+        return c.json({ resource: r.id, result, receipt: null, free: { grant: signer, kind, left: grantRuns, leftToday: grantRuns } });
+      } catch (e) {
+        await giveBackGrant(c.env, signer, kind);
+        if (e instanceof Fail) return err(c, e.status, e.code, e.message);
+        throw e;
+      }
+    }
+    if (!FREE_TOOLS.includes(r.id)) return err(c, 403, "not_free", `${r.name} is not one of the free holder tools (${FREE_TOOLS.join(", ")}), and this wallet has no free ${kind} runs from Siro. Pay for it as usual; holders get their discount.`);
     let pass;
     try {
-      pass = await readPass(c.env, passHeader);
+      pass = await readPass(c.env, passHeader, signer);
     } catch (e) {
       return err(c, 403, "invalid_pass", (e as Error).message);
     }

@@ -3,7 +3,7 @@
 import { CATEGORIES, PAY_KEYS, PAY_NETWORKS, RESOURCES, formatPrice, toUnits, isPayKey, logoOf, payNetworkOf, type Field, type PayNetworkKey, type Resource } from "../../shared/catalog";
 import { PayError, agentAccount, agentAddresses, callFree, callResource, forgetResult, connect, connectedWallet, holderInfo, payingAddress, dataNetwork, injectedWallets, liveNetworks, liveNetworkText, liveSelect, netOptions, network, setNetwork, spentToday, type Receipt } from "../lib/pay";
 import { pickWallet } from "../lib/walletpick";
-import { FREE_TOOLS, TIERS, discounted } from "../../shared/holder";
+import { FREE_TOOLS, TIERS, discounted, grantKind } from "../../shared/holder";
 import { pickModel } from "../../shared/router";
 import { RESULT_TTL_DAYS } from "../../shared/privacy";
 
@@ -168,7 +168,7 @@ function view(r: Resource) {
       </div>
       <div class="tl-deck__foot">
         <button class="key key--ink tl-pay" type="submit" id="pay" aria-describedby="verdict" data-quiet-ask>Pay ${price} and run</button>
-        ${FREE_TOOLS.includes(r.id) ? '<button class="key tl-free" type="button" id="free">Run free as a $SIRO holder</button>' : ""}
+        ${FREE_TOOLS.includes(r.id) ? '<button class="key tl-free" type="button" id="free">Run free as a $SIRO holder</button>' : '<button class="key tl-free" type="button" id="free" hidden>Run free on your Siro grant</button>'}
         <p class="small tl-deck__note" id="note" aria-live="polite">Nothing is signed until you press Pay.</p>
         <div class="display tl-receipt" id="receipt" hidden></div>
       </div>
@@ -606,13 +606,15 @@ function wireDeck(r: Resource) {
   // $SIRO holders: the paying wallet's tier, read from /api/holder, and free runs of Siro's own data tools.
   const holderLine = el("holder");
   const freeKey = document.getElementById("free") as HTMLButtonElement | null;
+  const holderTool = FREE_TOOLS.includes(r.id);
+  const kind = grantKind(r.category);
   const tierText = `1M $SIRO gets ${TIERS[1].discountPct}% off every tool, 10M gets ${TIERS[0].discountPct}%`;
   let holderFor = "";
   const paintHolder = () => {
     const addr = selected() === "solana" ? null : payingAddress({ kind: st.payer });
     if (!addr) {
       holderLine.hidden = false;
-      holderLine.textContent = `${tierText}${freeKey ? `, and ${TIERS[1].freePerDay} free runs of this tool a day` : ""}. Pay from the wallet that holds it.`;
+      holderLine.textContent = `${tierText}${holderTool ? `, and ${TIERS[1].freePerDay} free runs of this tool a day` : ""}. Pay from the wallet that holds it.`;
       return;
     }
     if (addr === holderFor) return;
@@ -621,9 +623,13 @@ function wireDeck(r: Resource) {
       if (holderFor !== addr || !h) return;
       holderLine.hidden = false;
       const held = `${Math.floor(h.siro).toLocaleString("en-US")} $SIRO`;
-      holderLine.innerHTML = h.tier
-        ? `This wallet holds <b>${held}</b>: ${h.tier.discountPct}% off, so this call is <b>${exactUsd(discounted(toUnits(r.price), h.tier.discountPct))}</b>.${freeKey ? ` ${h.freeLeftToday} of ${h.tier.freePerDay} free runs left today.` : ""}`
-        : `This wallet holds ${held}. ${tierText}.`;
+      const granted = h.grant?.[kind] ?? 0;
+      if (freeKey && !holderTool) freeKey.hidden = granted <= 0;
+      holderLine.innerHTML = granted > 0
+        ? `Siro gave this wallet free runs: <b>${granted} ${kind === "call" ? "tool call" : kind}${granted === 1 ? "" : "s"}</b> left. Run free signs a one-day pass, no payment.`
+        : h.tier
+          ? `This wallet holds <b>${held}</b>: ${h.tier.discountPct}% off, so this call is <b>${exactUsd(discounted(toUnits(r.price), h.tier.discountPct))}</b>.${holderTool ? ` ${h.freeLeftToday} of ${h.tier.freePerDay} free runs left today.` : ""}`
+          : `This wallet holds ${held}. ${tierText}.`;
     });
   };
   freeKey?.addEventListener("click", async () => {
@@ -633,19 +639,19 @@ function wireDeck(r: Resource) {
     receipt.hidden = true;
     try {
       if (!connectedWallet()) {
-        const pick = await pickWallet(`Runs ${r.name} free if this wallet holds at least 1,000,000 $SIRO. The wallet signs a one-day holder pass; no payment is made.`);
+        const pick = await pickWallet(holderTool ? `Runs ${r.name} free if this wallet holds at least 1,000,000 $SIRO or has free runs from Siro. The wallet signs a one-day pass; no payment is made.` : `Runs ${r.name} free if Siro gave this wallet free runs. The wallet signs a one-day pass; no payment is made.`);
         if (pick === null) throw new PayError("not_connected", "No wallet chosen. Nothing was signed.");
         await connect(pick);
         st.payer = "connected";
         (el("payer").querySelector('input[value="connected"]') as HTMLInputElement).checked = true;
         paint();
       }
-      say("Sign the holder pass in your wallet. It lasts 24 hours and moves no money.");
+      say("Sign the pass in your wallet. It lasts 24 hours and moves no money.");
       const out = await callFree(r.id, readInput());
       showResult(out.result);
       holderFor = "";
       paintHolder();
-      say(`Free holder run. ${out.free.leftToday} left today.`);
+      say(out.free.grant ? `Free run from your Siro grant. ${out.free.left} ${kind === "call" ? "tool call" : kind}${out.free.left === 1 ? "" : "s"} left.` : `Free holder run. ${out.free.leftToday} left today.`);
     } catch (err) {
       say(sentence(err instanceof Error ? err.message : String(err)));
     } finally {
