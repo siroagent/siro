@@ -3,7 +3,7 @@
 // wallet does not open a fresh discount or free runs in each one.
 import { Hono } from "hono";
 import { erc20Abi, formatUnits, getAddress, isAddress, type Address, type Hex } from "viem";
-import { FREE_TOOLS, PASS_MAX_SECONDS, SIRO_DECIMALS, TIERS, passMessage, tierFor, type Tier } from "../shared/holder";
+import { FREE_TOOLS, PASS_MAX_SECONDS, SIRO_DECIMALS, TIERS, passMessage, tierFor, type GrantKind, type GrantLeft, type Tier } from "../shared/holder";
 import { TOKEN } from "../shared/token";
 import { client } from "./onchain";
 
@@ -72,8 +72,8 @@ export async function holderTier(env: Env, header: string | undefined): Promise<
 
 export type Pass = { address: Address; siro: number; tier: Tier };
 
-/** Reads `x-siro-pass: <address>.<expires>.<signature>`. Throws a readable reason when it does not hold. */
-export async function readPass(env: Env, header: string): Promise<Pass> {
+/** Checks the signature of `x-siro-pass: <address>.<expires>.<signature>` and returns the signer. Throws a readable reason. */
+export async function passSigner(env: Env, header: string): Promise<Address> {
   const [a, e, sig] = header.trim().split(".");
   if (!a || !isAddress(a, { strict: false }) || !/^\d+$/.test(e ?? "") || !/^0x[0-9a-fA-F]+$/.test(sig ?? "")) throw new Error("The holder pass is malformed. Sign a new one.");
   const expires = Number(e);
@@ -85,6 +85,12 @@ export async function readPass(env: Env, header: string): Promise<Pass> {
     .verifyMessage({ address, message: passMessage(address, expires), signature: sig as Hex })
     .catch(() => false);
   if (!ok) throw new Error("The holder pass signature does not match the address.");
+  return address;
+}
+
+/** Reads a holder pass: a valid signature from a wallet in a holder tier. Throws a readable reason when it does not hold. */
+export async function readPass(env: Env, header: string, signer?: Address): Promise<Pass> {
+  const address = signer ?? (await passSigner(env, header));
   const { now: balance, held: siro } = await heldSiro(env, address);
   const tier = tierFor(siro);
   if (!tier) {
@@ -116,6 +122,24 @@ export async function giveBackFree(env: Env, address: string) {
   await env.DB.prepare("UPDATE holder_free SET n = n - 1 WHERE address = ?1 AND day = ?2 AND n > 0").bind(address.toLowerCase(), today()).run();
 }
 
+/** Free runs left in the wallet's grant, per kind; all zero when it has none. */
+export async function grantLeft(env: Env, address: string): Promise<GrantLeft> {
+  const { results } = await env.DB.prepare("SELECT kind, total - used AS left FROM grants WHERE address = ?1").bind(address.toLowerCase()).all<{ kind: GrantKind; left: number }>();
+  const out: GrantLeft = { call: 0, image: 0, video: 0 };
+  for (const r of results ?? []) if (r.kind in out) out[r.kind] = Math.max(0, r.left);
+  return out;
+}
+/** Takes one granted run of `kind`. Returns the runs left after it, or null when the wallet has none left. */
+export async function takeGrant(env: Env, address: string, kind: GrantKind): Promise<number | null> {
+  const row = await env.DB.prepare("UPDATE grants SET used = used + 1 WHERE address = ?1 AND kind = ?2 AND used < total RETURNING total - used AS left")
+    .bind(address.toLowerCase(), kind)
+    .first<{ left: number }>();
+  return row ? row.left : null;
+}
+export async function giveBackGrant(env: Env, address: string, kind: GrantKind) {
+  await env.DB.prepare("UPDATE grants SET used = used - 1 WHERE address = ?1 AND kind = ?2 AND used > 0").bind(address.toLowerCase(), kind).run();
+}
+
 /** GET /api/holder/:address — balance, tier and today's free calls. Free. */
 export const holder = new Hono<{ Bindings: Env }>();
 holder.get("/holder/:address", async (c) => {
@@ -124,8 +148,8 @@ holder.get("/holder/:address", async (c) => {
   const address = getAddress(a);
   const { now: siro, held } = await heldSiro(c.env, address);
   const tier = tierFor(held);
-  const used = tier ? await freeUsed(c.env, address) : 0;
-  c.header("Cache-Control", "public, max-age=30");
+  const [used, grant] = await Promise.all([tier ? freeUsed(c.env, address) : 0, grantLeft(c.env, address)]);
+  c.header("Cache-Control", "private, max-age=10");
   c.header("Access-Control-Allow-Origin", "*");
   return c.json({
     address,
@@ -135,6 +159,7 @@ holder.get("/holder/:address", async (c) => {
     tier: tier ? { name: tier.name, discountPct: tier.discountPct, freePerDay: tier.freePerDay } : null,
     freeLeftToday: tier ? Math.max(0, tier.freePerDay - used) : 0,
     freeTools: FREE_TOOLS,
+    grant,
     tiers: TIERS,
   });
 });

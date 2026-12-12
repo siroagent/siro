@@ -23,3 +23,8 @@ export const discounted = (units: bigint, pct: number) => (units * BigInt(100 - 
 /** What a holder signs once to run free calls; the server checks the signature, the expiry and the balance. */
 export const passMessage = (address: string, expires: number) => `Siro holder pass\nAddress: ${address.toLowerCase()}\nExpires: ${expires}`;
 export const PASS_MAX_SECONDS = 24 * 3600;
+
+/** Free runs granted to one wallet are counted per kind: video tools, image tools, and every other tool. */
+export type GrantKind = "call" | "image" | "video";
+export const grantKind = (category: string): GrantKind => (category === "video" ? "video" : category === "image" ? "image" : "call");
+export type GrantLeft = Record<GrantKind, number>;

@@ -344,7 +344,7 @@ export function payingAddress(payer: Payer): string | null {
   return connected?.address ?? null;
 }
 
-export type HolderInfo = { siro: number; tier: { name: string; discountPct: number; freePerDay: number } | null; freeLeftToday: number; freeTools: string[] };
+export type HolderInfo = { siro: number; tier: { name: string; discountPct: number; freePerDay: number } | null; freeLeftToday: number; freeTools: string[]; grant?: { call: number; image: number; video: number } };
 const holderCache = new Map<string, { at: number; info: Promise<HolderInfo | null> }>();
 /** $SIRO balance and tier for an address, from /api/holder (kept 30 s). Null when it cannot be read. */
 export function holderInfo(address: string, fresh = false): Promise<HolderInfo | null> {
@@ -390,7 +390,7 @@ export async function callFree(id: string, input: unknown) {
     throw new PayError(out?.error?.code ?? "http_error", out?.error?.message ?? `Request failed (${res.status}).`);
   }
   if (connected) holderCache.delete(connected.address.toLowerCase());
-  return out as { result: any; free: { holder: string; tier: string; leftToday: number } };
+  return out as { result: any; free: { holder?: string; tier?: string; grant?: string; kind?: string; left?: number; leftToday: number } };
 }
 
 // ---- Third-party x402 services (found through discovery, called through the relay) ----

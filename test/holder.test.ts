@@ -70,3 +70,14 @@ describe("holder pass", () => {
     expect(PASS_MAX_SECONDS).toBe(86_400);
   });
 });
+
+describe("grant kinds", () => {
+  it("counts video and image tools apart from every other tool", async () => {
+    const { grantKind } = await import("../shared/holder");
+    const { RESOURCES } = await import("../shared/catalog");
+    expect(grantKind("video")).toBe("video");
+    expect(grantKind("image")).toBe("image");
+    for (const c of ["llm", "audio", "vision", "web", "onchain", "stocks", "markets", "prediction", "content"]) expect(grantKind(c)).toBe("call");
+    for (const r of RESOURCES) expect(["call", "image", "video"]).toContain(grantKind(r.category));
+  });
+});
