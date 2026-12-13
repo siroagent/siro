@@ -1,5 +1,5 @@
 {
-  "rule": "Every Sunday at 15:00 UTC, half of what wallets outside the Siro team paid for Siro's own tools since the last run buys $SIRO. 60% of it is burned (sent to 0x000000000000000000000000000000000000dEaD). 40% goes back to the wallets that paid, in proportion to what each paid: a usage rebate of 20% of every payment, in $SIRO. Team wallets, wallets Siro funded and seller listings are not counted. Rebates under $0.01 wait for a later run. Holding $SIRO earns nothing here; only paying for a call does.",
+  "rule": "Every Sunday at 15:00 UTC, $SIRO is bought on the market and all of it is burned (sent to 0x000000000000000000000000000000000000dEaD). The buy is 10% of the $SIRO trading fees collected that week. In a week where wallets outside the Siro team pay $200 or more for Siro's own tools, the buy is 20% of that revenue instead. Team wallets, wallets Siro funded and seller listings are not counted as revenue. Holding $SIRO earns nothing. Run 1 (6 December 2026) used the first rule: half of revenue bought $SIRO, 60% burned and 40% back to the wallets that paid.",
   "schedule": "Sundays, 15:00 UTC",
   "since": "2026-12-04T00:00:00Z",
   "startAfterId": 237,
@@ -122,5 +122,6 @@
         "0x5f11a48230f7cdab91a2361576239091e4b1165b": 0.0002
       }
     }
-  ]
+  ],
+  "ruleSince": "2026-12-13"
 }

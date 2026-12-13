@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs script module, no types
-import { addBoost, countable, lastPayers, payouts, planRun, splitSiro, TEAM, FUNDED, PARTNER_TEST } from "../tools/buyback-core.mjs";
+import { addBoost, addOwedRebates, planBurn, countable, lastPayers, payouts, planRun, splitSiro, TEAM, FUNDED, PARTNER_TEST } from "../tools/buyback-core.mjs";
 
 const A = "0x" + "a".repeat(40);
 const B = "0x" + "b".repeat(40);
@@ -68,5 +68,33 @@ describe("treasury boost", () => {
     const s = splitSiro(bought, p);
     expect(s.payouts.map((x: { siroWei: bigint }) => x.siroWei)).toEqual([260n * 10n ** 18n, 20n * 10n ** 18n, 200n * 10n ** 18n]);
     expect(s.burnWei).toBe(720n * 10n ** 18n);
+  });
+});
+
+describe("rule 2: buy and burn from trading fees, or revenue at $200", () => {
+  it("buys 10% of the trading fees and burns all of it while revenue is under $200", () => {
+    const p = planBurn([row(1, A, 3), row(2, B, 1)], 50);
+    expect(p).toMatchObject({ basis: "fees", revenueUsd: 4, feesUsd: 50, buyUsd: 5, burnUsd: 5, rebateUsd: 0, rebates: [] });
+    const s = splitSiro(1000n * 10n ** 18n, p);
+    expect(s.payouts).toEqual([]);
+    expect(s.burnWei).toBe(1000n * 10n ** 18n);
+  });
+
+  it("switches to 20% of revenue in a week where revenue reaches $200", () => {
+    expect(planBurn([row(1, A, 150), row(2, B, 50)], 999)).toMatchObject({ basis: "revenue", buyUsd: 40, burnUsd: 40 });
+    expect(planBurn([row(1, A, 199.99)], 10)).toMatchObject({ basis: "fees", buyUsd: 1 });
+  });
+
+  it("rejects a missing fee amount", () => {
+    expect(() => planBurn([], Number(undefined))).toThrow();
+  });
+
+  it("can still pay rebates promised under the first rule, on top of the burn", () => {
+    const p = addOwedRebates(planBurn([row(1, A, 3), row(2, B, 0.02)], 10), [row(1, A, 3), row(2, B, 0.02)], { [B]: 0.001 });
+    expect(p.burnUsd).toBe(1);
+    expect(p.rebates).toEqual([{ payer: A, paidUsd: 3, rebateUsd: 0.6 }]);
+    expect(p.droppedCarry).toEqual({ [B]: 0.005 });
+    expect(p.carryOut).toEqual({});
+    expect(p.buyUsd).toBeCloseTo(1.6);
   });
 });

@@ -1,8 +1,11 @@
 // The weekly buyback rule as plain arithmetic, so it can be tested and checked by anyone against /api/ledger.
 //
-// Half of what wallets outside the team paid for Siro's own tools buys $SIRO. Of that half, 60% is burned and
-// 40% goes back to the wallets that paid, in proportion to what each one paid: a usage rebate of 20% of every
-// payment, in $SIRO. Holding $SIRO earns nothing here; only paying for a call does.
+// From run 2 (13 Dec 2026): every Sunday, $SIRO is bought and all of it is burned. The buy is 10% of the $SIRO
+// trading fees collected that week (run 2: 10% of the fees unclaimed so far). In a week where what wallets outside
+// the team paid for Siro's own tools reaches $200, the buy is 20% of that revenue instead. Nothing goes to holders.
+//
+// Run 1 (6 Dec) used the first rule, kept below as planRun: half of revenue bought $SIRO, 60% burned and 40%
+// back to the wallets that paid (a usage rebate).
 
 export const TEAM = ["0x77875ca3e5077493d8b2d4f273d7d4a740da70ad", "0xa6f3f0702ccc817436983e78250df00b28d4ba17", "0x2b66f1a31285782f43c5c3b74ad5e18664abd422"];
 // Wallets Siro paid (the MVA field test, 4 Dec 2026): their calls are Siro's own money coming back.
@@ -15,6 +18,10 @@ export const PARTNER_TEST = [
   "0xeb586a59740a59ef0c70cdd288f92aee5cc57ed6",
   "0x12e0223287d5871420ab9e1ae815ff8e1aaed907",
 ];
+export const FEE_SHARE = 0.1;
+export const REVENUE_SHARE = 0.2;
+export const REVENUE_THRESHOLD_USD = 200;
+// First rule (run 1): half of revenue, 60% burned, 40% usage rebate.
 export const BUY_SHARE = 0.5;
 export const BURN_SHARE = 0.6;
 export const REBATE_SHARE = 0.4;
@@ -33,7 +40,29 @@ export function countable(rows, toolIds, lastId) {
 }
 
 /**
- * One run in USD. `carry` holds rebates owed from earlier runs that were too small to send, or owed to a
+ * One run under the current rule, in USD: everything bought is burned. `feesUsd` is the $SIRO trading fees the
+ * run counts (that week's, or for run 2 everything unclaimed so far). A week with outside revenue of $200 or more
+ * buys 20% of that revenue instead of 10% of the fees.
+ */
+export function planBurn(rows, feesUsd) {
+  if (!(feesUsd >= 0)) throw new Error("Trading fees must be a number of USD, 0 or more.");
+  const revenue = rows.reduce((s, r) => s + r.usd, 0);
+  const basis = revenue >= REVENUE_THRESHOLD_USD ? "revenue" : "fees";
+  const buyUsd = basis === "revenue" ? revenue * REVENUE_SHARE : feesUsd * FEE_SHARE;
+  return { calls: rows.length, revenueUsd: round6(revenue), feesUsd: round6(feesUsd), basis, buyUsd: round6(buyUsd), burnUsd: round6(buyUsd), rebateUsd: 0, rebates: [], carryOut: {} };
+}
+
+/**
+ * Rebates owed under the first rule (run 1) for calls made before the switch: 20% of each payment back in
+ * $SIRO. Added on top of a run, so the switch does not take back a rebate users were promised when they paid.
+ */
+export function addOwedRebates(plan, rows, carry = {}) {
+  const old = planRun(rows, carry);
+  return { ...plan, rebates: old.rebates, rebateUsd: old.rebateUsd, carryOut: {}, droppedCarry: old.carryOut, buyUsd: round6(plan.buyUsd + old.rebateUsd) };
+}
+
+/**
+ * First rule (run 1), in USD. `carry` holds rebates owed from earlier runs that were too small to send, or owed to a
  * Solana payer with no EVM address yet. Everything owed this run is bought now; what waits is not bought yet.
  */
 export function planRun(rows, carry = {}) {
