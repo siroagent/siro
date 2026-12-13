@@ -4,6 +4,7 @@ Dates are UTC.
 
 ## 2026-12-13
 
+- Weekly buyback: a week where outside revenue reaches $200 now buys $SIRO with all of that revenue (was 20%), and all of it is burned. Under $200 it stays 10% of the week's $SIRO trading fees.
 - New weekly buyback rule from run 2: 10% of the week's $SIRO trading fees buys $SIRO and all of it is burned (run 2 counts the fees unclaimed so far). A week where outside revenue reaches $200 buys 20% of that revenue instead. The usage rebate ends; nothing goes to holders. Runs show which basis they used and the fees counted at `/api/burns`.
 - Swaps check what KyberSwap returns before anything is signed. The router must be KyberSwap's MetaAggregationRouterV2 (`0x6131…37b5`, same on Robinhood Chain and Base), both for the approval and for the swap. The built transaction must send exactly the ETH being swapped (none for a token), spend the quoted amount, pay out to the sender's own address and not pay much less than the quote. Slippage is capped at 5%.
 - A token symbol found through `/api/tokens` is checked against the contract's own `symbol()` on-chain before quoting.

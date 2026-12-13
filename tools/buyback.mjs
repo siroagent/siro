@@ -3,7 +3,7 @@
 // Nothing here signs or sends: the owner swaps, burns and sends the rebates from the treasury, and this script
 // checks each transaction on Robinhood Chain before writing it to public/burns.json (served at /api/burns).
 //
-//   node tools/buyback.mjs plan --fees <usd>     USD to buy and burn: 10% of the week's $SIRO trading fees, or 20% of
+//   node tools/buyback.mjs plan --fees <usd>     USD to buy and burn: 10% of the week's $SIRO trading fees, or all of
 //                                                outside revenue when that reaches $200; saves it as pending
 //        [--owed-rebates]                        also pay the first rule's rebates for calls made before the switch
 //        [--fees-tx <claimTx>]                   the fee claim on Robinhood Chain, listed with the run
@@ -59,7 +59,7 @@ async function plan(args) {
   b.pending = { fromId: lastId + 1, toId, ...p };
   save(b);
   console.log(`Ledger ids ${lastId + 1}..${toId}: ${p.calls} calls outside the team, revenue $${p.revenueUsd.toFixed(4)}`);
-  console.log(p.basis === "revenue" ? `Revenue reached $200: buy and burn 20% of it, $${p.burnUsd.toFixed(4)}` : `Trading fees $${p.feesUsd.toFixed(4)}: buy and burn 10%, $${p.burnUsd.toFixed(4)}`);
+  console.log(p.basis === "revenue" ? `Revenue reached $200: buy and burn all of it, $${p.burnUsd.toFixed(4)}` : `Trading fees $${p.feesUsd.toFixed(4)}: buy and burn 10%, $${p.burnUsd.toFixed(4)}`);
   if (p.rebates.length) console.log(`Plus rebates owed under the first rule: $${p.rebateUsd.toFixed(4)} to ${p.rebates.length} wallets (buy $${p.buyUsd.toFixed(4)} in all)`);
   for (const r of p.rebates) console.log(`  ${r.payer}  paid $${r.paidUsd.toFixed(4)}  rebate $${r.rebateUsd.toFixed(4)}`);
   if (p.boost) {

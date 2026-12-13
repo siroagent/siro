@@ -2,7 +2,7 @@
 //
 // From run 2 (13 Dec 2026): every Sunday, $SIRO is bought and all of it is burned. The buy is 10% of the $SIRO
 // trading fees collected that week (run 2: 10% of the fees unclaimed so far). In a week where what wallets outside
-// the team paid for Siro's own tools reaches $200, the buy is 20% of that revenue instead. Nothing goes to holders.
+// the team paid for Siro's own tools reaches $200, all of that week's revenue buys $SIRO instead. Nothing goes to holders.
 //
 // Run 1 (6 Dec) used the first rule, kept below as planRun: half of revenue bought $SIRO, 60% burned and 40%
 // back to the wallets that paid (a usage rebate).
@@ -19,7 +19,7 @@ export const PARTNER_TEST = [
   "0x12e0223287d5871420ab9e1ae815ff8e1aaed907",
 ];
 export const FEE_SHARE = 0.1;
-export const REVENUE_SHARE = 0.2;
+export const REVENUE_SHARE = 1;
 export const REVENUE_THRESHOLD_USD = 200;
 // First rule (run 1): half of revenue, 60% burned, 40% usage rebate.
 export const BUY_SHARE = 0.5;
@@ -42,7 +42,7 @@ export function countable(rows, toolIds, lastId) {
 /**
  * One run under the current rule, in USD: everything bought is burned. `feesUsd` is the $SIRO trading fees the
  * run counts (that week's, or for run 2 everything unclaimed so far). A week with outside revenue of $200 or more
- * buys 20% of that revenue instead of 10% of the fees.
+ * buys all of that revenue instead of 10% of the fees.
  */
 export function planBurn(rows, feesUsd) {
   if (!(feesUsd >= 0)) throw new Error("Trading fees must be a number of USD, 0 or more.");
