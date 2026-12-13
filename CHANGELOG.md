@@ -2,6 +2,14 @@
 
 Dates are UTC.
 
+## 2026-12-13
+
+- Swaps check what KyberSwap returns before anything is signed. The router must be KyberSwap's MetaAggregationRouterV2 (`0x6131…37b5`, same on Robinhood Chain and Base), both for the approval and for the swap. The built transaction must send exactly the ETH being swapped (none for a token), spend the quoted amount, pay out to the sender's own address and not pay much less than the quote. Slippage is capped at 5%.
+- A token symbol found through `/api/tokens` is checked against the contract's own `symbol()` on-chain before quoting.
+- The per-swap USD cap uses the higher of KyberSwap's price and the stable side of the swap (USDG or USDC), so an under-priced quote cannot slip a large swap under the cap.
+- Free runs for a named wallet (one call, image or video grant per kind), signed with the same one-day holder pass.
+- `/cli/siro.tgz` and `/cli/latest.json` are served again (a deploy had left them out), with `/cli/siro.tgz.sha256` next to them.
+
 ## 2026-12-12
 
 - Corrected outside-wallet count: `0x2b66…d422` is a team wallet and was counted as outside since 6 December. It no longer counts in `/api/stats` or in the weekly buyback. No past buyback run included it.
