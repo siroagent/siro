@@ -1,16 +1,19 @@
 #!/usr/bin/env node
-// Weekly buyback, burn and usage rebate of $SIRO, every Sunday at 15:00 UTC. The rule is in tools/buyback-core.mjs.
+// Weekly buyback and burn of $SIRO, every Sunday at 15:00 UTC. The rule is in tools/buyback-core.mjs.
 // Nothing here signs or sends: the owner swaps, burns and sends the rebates from the treasury, and this script
 // checks each transaction on Robinhood Chain before writing it to public/burns.json (served at /api/burns).
 //
-//   node tools/buyback.mjs plan                  USD to buy, burn and rebate since the last run; saves it as pending
+//   node tools/buyback.mjs plan --fees <usd>     USD to buy and burn: 10% of the week's $SIRO trading fees, or 20% of
+//                                                outside revenue when that reaches $200; saves it as pending
+//        [--owed-rebates]                        also pay the first rule's rebates for calls made before the switch
+//        [--fees-tx <claimTx>]                   the fee claim on Robinhood Chain, listed with the run
 //   node tools/buyback.mjs plan --total 100 --reward-last 8
 //                                                a team wallet adds what makes the buy $100, shared
 //                                                equally by the 8 newest outside payers (--boost-burn 0.6 burns part). Listed apart from revenue.
 //   node tools/buyback.mjs split <siroBought>    after the swap: how much $SIRO to burn and to send each payer
 //   node tools/buyback.mjs record <buyTx> <burnTx> [rebateTx ...]   check all of them, then append the run
 import { readFileSync, writeFileSync } from "node:fs";
-import { addBoost, countable, lastPayers, payouts, planRun, splitSiro } from "./buyback-core.mjs";
+import { addBoost, addOwedRebates, countable, lastPayers, payouts, planBurn, splitSiro } from "./buyback-core.mjs";
 
 const SITE = "https://siroagent.com";
 const RPC = "https://robinhood.drpc.org";
@@ -47,21 +50,25 @@ async function plan(args) {
   ids.add("llm-auto");
   const all = await ledgerRows();
   const rows = countable(all, ids, lastId);
-  let p = planRun(rows, last?.carryOut ?? {});
+  if (opt("--fees") === undefined) throw new Error("usage: plan --fees <USD of $SIRO trading fees this run counts>");
+  let p = planBurn(rows, Number(opt("--fees")));
+  if (args.includes("--owed-rebates")) p = addOwedRebates(p, rows, last?.carryOut ?? {});
+  if (opt("--fees-tx")) p.feesTx = opt("--fees-tx");
   if (opt("--total")) p = addBoost(p, Number(opt("--total")) - p.buyUsd, lastPayers(all, ids, Number(opt("--reward-last") ?? 8)), Number(opt("--boost-burn") ?? 0), opt("--from") ?? "team");
   const toId = Math.max(lastId, ...rows.map((r) => r.id));
   b.pending = { fromId: lastId + 1, toId, ...p };
   save(b);
   console.log(`Ledger ids ${lastId + 1}..${toId}: ${p.calls} calls outside the team, revenue $${p.revenueUsd.toFixed(4)}`);
-  console.log(`Buy $${p.buyUsd.toFixed(4)} of $SIRO: burn $${p.burnUsd.toFixed(4)}, rebates $${p.rebateUsd.toFixed(4)} to ${p.rebates.length} wallets`);
+  console.log(p.basis === "revenue" ? `Revenue reached $200: buy and burn 20% of it, $${p.burnUsd.toFixed(4)}` : `Trading fees $${p.feesUsd.toFixed(4)}: buy and burn 10%, $${p.burnUsd.toFixed(4)}`);
+  if (p.rebates.length) console.log(`Plus rebates owed under the first rule: $${p.rebateUsd.toFixed(4)} to ${p.rebates.length} wallets (buy $${p.buyUsd.toFixed(4)} in all)`);
   for (const r of p.rebates) console.log(`  ${r.payer}  paid $${r.paidUsd.toFixed(4)}  rebate $${r.rebateUsd.toFixed(4)}`);
   if (p.boost) {
     console.log(`Boost from ${p.boost.from} $${p.boost.usd.toFixed(4)} (not revenue): burn $${p.boost.burnUsd.toFixed(4)}, $${p.boost.rewards[0].rewardUsd.toFixed(4)} each to the ${p.boost.rewards.length} newest payers`);
     for (const r of p.boost.rewards) console.log(`  ${r.payer}`);
     console.log(`Total buy $${p.buyUsd.toFixed(4)}`);
   }
-  const waiting = Object.entries(p.carryOut);
-  if (waiting.length) console.log(`Waiting for a later run (under $0.01, or no EVM address): ${waiting.map(([a, v]) => `${a.slice(0, 8)} $${v}`).join(", ")}`);
+  const dropped = Object.entries(p.droppedCarry ?? {});
+  if (dropped.length) console.log(`Under $0.01 or no EVM address, not sent (the rebate ends here): ${dropped.map(([a, v]) => `${a.slice(0, 8)} $${v}`).join(", ")}`);
   console.log(`\n1. Swap $${p.buyUsd.toFixed(4)} from the treasury for $SIRO on Pons (SIRO/WETH).`);
   console.log(`2. node tools/buyback.mjs split <$SIRO received>`);
 }
@@ -115,6 +122,8 @@ async function record(buyTx, burnTx, ...rebateTxs) {
     buyUsd: p.buyUsd,
     burnUsd: p.burnUsd,
     rebateUsd: p.rebateUsd,
+    ...(p.basis ? { rule: 2, basis: p.basis, feesUsd: p.feesUsd } : {}),
+    ...(p.feesTx ? { feesTx: p.feesTx } : {}),
     siroBought: fmt(bought),
     siroBurned: fmt(burned),
     buyTx,
@@ -134,4 +143,4 @@ const [cmd, ...args] = process.argv.slice(2);
 if (cmd === "plan") await plan(args);
 else if (cmd === "split") split(args[0] ?? "");
 else if (cmd === "record") await record(...args);
-else console.log("usage: node tools/buyback.mjs plan | split <siroBought> | record <buyTx> <burnTx> [rebateTx ...]");
+else console.log("usage: node tools/buyback.mjs plan --fees <usd> [--owed-rebates] | split <siroBought> | record <buyTx> <burnTx> [rebateTx ...]");

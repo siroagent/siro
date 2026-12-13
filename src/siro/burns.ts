@@ -1,4 +1,4 @@
-// The runs table under "Buyback, burn and usage rebate": read from /api/burns. With no run yet, or when the
+// The runs table under "Weekly buyback and burn": read from /api/burns. With no run yet, or when the
 // file cannot be read, the static line in the HTML stays.
 type Run = { at: string; revenueUsd: number; siroBurned: string; burnTx: string; buyTx: string; rebates: { payer: string }[]; boost?: { usd: number }; sent?: { payer: string }[] };
 
