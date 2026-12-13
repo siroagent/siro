@@ -121,6 +121,27 @@
         "0xeda6e1203f26d0e68a0d57c10317ae03a093d776": 0.0006,
         "0x5f11a48230f7cdab91a2361576239091e4b1165b": 0.0002
       }
+    },
+    {
+      "at": "2026-12-13T18:16:44.795Z",
+      "fromId": 268,
+      "toId": 341,
+      "calls": 52,
+      "revenueUsd": 2.248,
+      "buyUsd": 216.066,
+      "burnUsd": 216.066,
+      "rebateUsd": 0,
+      "rule": 2,
+      "basis": "fees",
+      "feesUsd": 2160.66,
+      "feesTx": "0x69296a7ddb283dfa08f9e939203684698c9198e00e7ca0cd236b48f77aad019f",
+      "siroBought": "6,836,132.01",
+      "siroBurned": "6,836,132.01",
+      "buyTx": "0xfa0373855f64aa8d8668bd8fbb582ada1c916bbe7ab4262a8a46d4b1e3ef2d2a",
+      "burnTx": "0x46aece0513ed04f3535c124773a361504094635d648904be5d1b6f19d7509b87",
+      "rebates": [],
+      "sent": [],
+      "carryOut": {}
     }
   ],
   "ruleSince": "2026-12-13"
