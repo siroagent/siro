@@ -80,8 +80,8 @@ describe("rule 2: buy and burn from trading fees, or revenue at $200", () => {
     expect(s.burnWei).toBe(1000n * 10n ** 18n);
   });
 
-  it("switches to 20% of revenue in a week where revenue reaches $200", () => {
-    expect(planBurn([row(1, A, 150), row(2, B, 50)], 999)).toMatchObject({ basis: "revenue", buyUsd: 40, burnUsd: 40 });
+  it("switches to all of the revenue in a week where revenue reaches $200", () => {
+    expect(planBurn([row(1, A, 150), row(2, B, 50)], 999)).toMatchObject({ basis: "revenue", buyUsd: 200, burnUsd: 200 });
     expect(planBurn([row(1, A, 199.99)], 10)).toMatchObject({ basis: "fees", buyUsd: 1 });
   });
 
