@@ -18,7 +18,7 @@ describe("upstream costs", () => {
   });
 
   it("prices tokens, seconds and characters", () => {
-    expect(costOf("anthropic/claude-4.5-haiku", { inTokens: 1000, outTokens: 500 })).toBeCloseTo(0.0035, 9);
+    expect(costOf("anthropic/claude-haiku-4.5", { inTokens: 1000, outTokens: 500 })).toBeCloseTo(0.003675, 9);
     expect(costOf("elevenlabs/music", { seconds: 30 })).toBeCloseTo(0.249, 9);
     expect(costOf("elevenlabs/v3", { chars: 500 })).toBeCloseTo(0.05, 9);
     expect(costOf("google/nano-banana-pro")).toBe(0.15);
@@ -35,8 +35,8 @@ describe("meter", () => {
   it("adds every model call, router retries included, in 6-decimal units", () => {
     const m = new Meter();
     m.add("google/nano-banana-pro");
-    m.add("anthropic/claude-4.5-haiku", { inTokens: 1000, outTokens: 500 });
-    expect(m.units()).toBe(153_500);
+    m.add("anthropic/claude-haiku-4.5", { inTokens: 1000, outTokens: 500 });
+    expect(m.units()).toBe(153_675);
   });
 
   it("turns unknown once any call cannot be priced", () => {

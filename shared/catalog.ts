@@ -26,7 +26,7 @@ export type Resource = {
   returns: string;
   fields: Field[];
   /** Paid upstream that runs it. Absent = Workers AI or Siro's own code. */
-  via?: "replicate" | "octio";
+  via?: "replicate" | "gateway" | "octio";
   /** Fixed request fields sent upstream (resolution, duration, quality), so the price stays fixed. */
   params?: Record<string, unknown>;
   /** How the upstream takes a shape: an aspect_ratio string, a "WxH" size, or width + height. */
@@ -129,6 +129,13 @@ const frontier = (id: string, name: string, model: string, inPerM: number, outPe
   tags: ["chat", "write", "answer", ...tags],
 });
 
+/** Claude and Gemini run through Cloudflare AI Gateway, which takes each maker's own request format (worker/gateway.ts).
+ *  Replicate retired these models; the token prices are the same. */
+const gateway = (id: string, name: string, model: string, inPerM: number, outPerM: number, provider: "Anthropic" | "Google", params: Record<string, unknown>, summary: string, tags: string[] = [], think = 0): Resource => {
+  const { keys: _, ...r } = frontier(id, name, model, inPerM, outPerM, provider, { max: "" }, params, summary, tags, think);
+  return { ...r, via: "gateway" };
+};
+
 const ASPECT: Field = { name: "aspect", type: "enum", description: "Shape of the image.", options: ["1:1", "16:9", "9:16", "4:3", "3:4"], example: "1:1" };
 const IMAGE_PROMPT_P: Field = { ...IMAGE_PROMPT, max: 4000, example: "A steel ball rolling along a black S-shaped track, studio light" };
 
@@ -168,20 +175,18 @@ const replicateVideo = (id: string, name: string, model: string, price: string, 
   tags: ["video", "clip", "animation", "generate"],
 });
 
-const ANTHROPIC: LlmKeys = { system: "system_prompt", max: "max_tokens" };
 const OPENAI: LlmKeys = { system: "system_prompt", max: "max_completion_tokens" };
-const GOOGLE: LlmKeys = { system: "system_instruction", max: "max_output_tokens" };
 
 const PREMIUM: Resource[] = [
   // Frontier LLMs
-  frontier("claude-opus-5-5", "Claude Opus 5.5", "anthropic/claude-opus-5.5", 4, 20, "Anthropic", ANTHROPIC, { effort: "low" }, "Anthropic's most capable model for deep reasoning, code and long tasks.", ["reasoning", "code"], 6144),
-  frontier("claude-sonnet-5", "Claude Sonnet 5", "anthropic/claude-sonnet-5", 2, 10, "Anthropic", ANTHROPIC, { effort: "low" }, "Anthropic's fast frontier model. Strong writing, code and analysis.", ["code", "writing"]),
-  frontier("claude-haiku-4-5", "Claude Haiku 4.5", "anthropic/claude-4.5-haiku", 1, 5, "Anthropic", ANTHROPIC, {}, "Anthropic's quickest model. Summaries, extraction and replies.", ["fast", "cheap"]),
+  gateway("claude-opus-5-5", "Claude Opus 5.5", "anthropic/claude-opus-5.5", 4, 20, "Anthropic", { output_config: { effort: "low" } }, "Anthropic's most capable model for deep reasoning, code and long tasks.", ["reasoning", "code"], 6144),
+  gateway("claude-sonnet-5", "Claude Sonnet 5", "anthropic/claude-sonnet-5", 2, 10, "Anthropic", { thinking: { type: "disabled" }, output_config: { effort: "low" } }, "Anthropic's fast frontier model. Strong writing, code and analysis.", ["code", "writing"]),
+  gateway("claude-haiku-4-5", "Claude Haiku 4.5", "anthropic/claude-haiku-4.5", 1, 5, "Anthropic", {}, "Anthropic's quickest model. Summaries, extraction and replies.", ["fast", "cheap"]),
   frontier("gpt-5-6-sol", "GPT-5.6 Sol", "openai/gpt-5.6-sol", 2, 10, "OpenAI", OPENAI, { reasoning_effort: "low" }, "OpenAI's flagship GPT-5.6 for hard problems and careful answers.", ["reasoning"]),
   frontier("gpt-5-6-terra", "GPT-5.6 Terra", "openai/gpt-5.6-terra", 2.5, 15, "OpenAI", OPENAI, { reasoning_effort: "low" }, "GPT-5.6 tuned for long, structured work.", ["general"]),
   frontier("gpt-5-6-luna", "GPT-5.6 Luna", "openai/gpt-5.6-luna", 1, 6, "OpenAI", OPENAI, { reasoning_effort: "none" }, "OpenAI's small GPT-5.6. Fast and cheap for everyday calls.", ["fast", "cheap"]),
-  frontier("gemini-3-1-pro", "Gemini 3.1 Pro", "google/gemini-3.1-pro", 2, 12, "Google", GOOGLE, { thinking_level: "low" }, "Google's top Gemini for careful reasoning.", ["reasoning", "long context"]),
-  frontier("gemini-3-5-flash", "Gemini 3.5 Flash", "google/gemini-3.5-flash", 1.5, 9, "Google", GOOGLE, { thinking_level: "none" }, "The quick Gemini, for short answers at a low price.", ["fast"]),
+  gateway("gemini-3-1-pro", "Gemini 3.1 Pro", "google/gemini-3.1-pro", 2, 12, "Google", { thinkingLevel: "low" }, "Google's top Gemini for careful reasoning.", ["reasoning", "long context"]),
+  gateway("gemini-3-5-flash", "Gemini 3.5 Flash", "google/gemini-3.5-flash", 1.5, 9, "Google", { thinkingLevel: "minimal" }, "The quick Gemini, for short answers at a low price.", ["fast"]),
 
   // Image
   replicateImage("nano-banana-pro", "Nano Banana Pro", "google/nano-banana-pro", "0.18", "Google", "ratio", "Google's top Nano Banana. Realism and legible text.", { resolution: "1K", output_format: "jpg" }),
