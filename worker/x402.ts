@@ -140,13 +140,26 @@ async function solanaTreasuryReady(env: Env): Promise<boolean> {
   return ok;
 }
 
-/** One quote per network that can be paid right now; $1 is 1,000,000 base units on all of them.
+/** How long an unpaid quote waits for Solana. Coinbase's indexer gives a quote 4 seconds in total, and the
+ *  other networks need no lookup, so a slow Solana RPC leaves Solana out of that one quote instead. */
+export const SOLANA_QUOTE_WAIT_MS = 1500;
+
+/** One quote per EVM network. No lookups, so it never waits.
  *  Slow resources (video, music) pass a longer timeout so the signed authorization outlives the render. */
-export async function allRequirements(env: Env, amount: bigint, timeout = MAX_TIMEOUT_SECONDS): Promise<Requirements[]> {
-  const chains = offeredChains(env);
-  const svm = chains.some((c) => c.vm === "svm");
-  const fp = svm && (await solanaTreasuryReady(env)) ? await solanaFeePayer(env) : null;
-  return chains.filter((c) => c.vm === "evm" || fp).map((c) => requirements(env, amount, c, fp ?? undefined, timeout));
+export const evmRequirements = (env: Env, amount: bigint, timeout = MAX_TIMEOUT_SECONDS): Requirements[] =>
+  offeredChains(env).filter((c) => c.vm === "evm").map((c) => requirements(env, amount, c, undefined, timeout));
+
+/** One quote per network that can be paid right now; $1 is 1,000,000 base units on all of them.
+ *  `quick` is for unpaid quotes: Solana gets SOLANA_QUOTE_WAIT_MS, and a late lookup finishes in the
+ *  background to fill the caches. Without it (a payment came in) the lookup is waited for. */
+export async function allRequirements(env: Env, amount: bigint, quick?: Pick<ExecutionContext, "waitUntil">): Promise<Requirements[]> {
+  const evm = evmRequirements(env, amount);
+  const svm = offeredChains(env).filter((c) => c.vm === "svm");
+  if (!svm.length) return evm;
+  const lookup = Promise.all([solanaTreasuryReady(env), solanaFeePayer(env)]).then(([ready, fp]) => (ready ? fp : null));
+  if (quick) quick.waitUntil(lookup.catch(() => null));
+  const fp = await (quick ? Promise.race([lookup, new Promise<null>((ok) => setTimeout(() => ok(null), SOLANA_QUOTE_WAIT_MS))]) : lookup);
+  return fp ? [...evm, ...svm.map((c) => requirements(env, amount, c, fp))] : evm;
 }
 
 const b64 = (obj: unknown) => btoa(unescape(encodeURIComponent(JSON.stringify(obj))));

@@ -4,6 +4,7 @@ Dates are UTC.
 
 ## 2026-12-14
 
+- Quotes come back faster. Video, music and seller tools, which are paid on EVM networks only, no longer wait for a Solana lookup. Other quotes wait at most 1.5 seconds for it; if Solana is slower than that, the quote lists the EVM networks and Solana is back on the next one.
 - Removed three tools whose models Cloudflare retired on 20 November: `kimi-k2-6`, `nemotron-3` and `tts-melo`. Calls to them had been failing since then, and none of those calls was charged. `llm-auto` no longer takes `moonshot` or `nvidia` as a maker. Siro now lists 72 tools.
 - Every 402 quote now names the service (`serviceName: "Siro"`) and carries up to five topic tags, so x402 directories such as Coinbase's Bazaar and Agentic Market can show Siro by name.
 - TOLLA Pass is no longer recommended in `/docs`, `/start` or `/llms.txt`: TOLLA shut down on 13 December. Any x402 v2 wallet still works.
