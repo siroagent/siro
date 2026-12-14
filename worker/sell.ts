@@ -19,7 +19,7 @@ import { clientIp, hashIp } from "./request";
 import { resultReceipt, settlementStatements } from "./proof";
 import { prepare } from "./run";
 import {
-  allRequirements,
+  evmRequirements,
   chainFor,
   lockNonce,
   paymentError,
@@ -256,7 +256,7 @@ const fail = (c: Context<any>, e: unknown) => {
 export async function searchListings(env: Env, query: string, limit: number): Promise<Service[]> {
   const rows = await env.DB.prepare("SELECT * FROM listings WHERE status = 'live' ORDER BY created_at DESC LIMIT 300").all<Row>().catch(() => null);
   const words = query.toLowerCase().split(/\s+/).filter((w) => w.length > 1);
-  const nets = (await allRequirements(env, 1000n)).filter((q) => q.network.startsWith("eip155:")).map((q) => q.network);
+  const nets = evmRequirements(env, 1000n).map((q) => q.network);
   return (rows?.results ?? [])
     .map(toListing)
     .map((l) => ({ l, hits: words.filter((w) => `${l.name} ${l.summary} ${l.categoryLabel} ${l.id}`.toLowerCase().includes(w)).length }))
@@ -407,7 +407,7 @@ export async function callListing(c: Context<{ Bindings: Env }>) {
 
   // EVM networks only: the seller gave one EVM payout address.
   const amount = toUnits(l.price);
-  const reqs = (await allRequirements(c.env, amount)).filter((q) => q.network.startsWith("eip155:")).map((q) => ({ ...q, payTo: l.payTo }));
+  const reqs = evmRequirements(c.env, amount).map((q) => ({ ...q, payTo: l.payTo }));
   if (!reqs.length) return err(c, 503, "payments_not_configured", "Payments are not switched on yet.");
   const description = `${l.name}: ${l.summary} Sold by ${l.host} through Siro.`;
   const ctx = { resource: resourceInfo(c, description, r), extensions: { bazaar: bazaarExtension(r) } };

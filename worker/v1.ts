@@ -22,6 +22,7 @@ import { pickSummary } from "../shared/router";
 import { callListing, describeListing } from "./sell";
 import {
   allRequirements,
+  evmRequirements,
   chainFor,
   isPayerAddress,
   lockNonce,
@@ -238,8 +239,8 @@ v1.post("/:id", async (c) => {
   // A signed Solana transaction expires in about a minute, so slow renders are offered on EVM chains only.
   // A holder price is offered on EVM chains only, where the payer is the holder address itself.
   const evmOnly = r.slow || !!holder;
-  const reqs = evmOnly ? (await allRequirements(c.env, amount, r.slow ? SLOW_PAYMENT_SECONDS : undefined)).filter((q) => q.network.startsWith("eip155:")) : await allRequirements(c.env, amount);
   const payment = readPayment(c);
+  const reqs = evmOnly ? evmRequirements(c.env, amount, r.slow ? SLOW_PAYMENT_SECONDS : undefined) : await allRequirements(c.env, amount, payment === null ? c.executionCtx : undefined);
   const description = `${r.name}: ${r.summary}`;
   const ctx = { resource: resourceInfo(c, description, r), extensions: { bazaar: bazaarExtension(r) } };
   const holderInfo = holder ? { holder: { address: holder.address, siro: Math.floor(holder.siro), tier: holder.tier.name, discountPct: holder.tier.discountPct, fullPriceUsd: Number(full) / 1e6, priceUsd: Number(amount) / 1e6 } } : {};
@@ -325,7 +326,7 @@ v1.get("/:id", async (c) => {
   }
   if (!treasury(c.env)) return err(c, 503, "payments_not_configured", "Payments are not switched on yet.");
   const reqs = r.slow
-    ? (await allRequirements(c.env, toUnits(r.price), SLOW_PAYMENT_SECONDS)).filter((q) => q.network.startsWith("eip155:"))
-    : await allRequirements(c.env, toUnits(r.price));
+    ? evmRequirements(c.env, toUnits(r.price), SLOW_PAYMENT_SECONDS)
+    : await allRequirements(c.env, toUnits(r.price), c.executionCtx);
   return paymentRequired(c, reqs, `${r.name}: ${r.summary}`, r, { extensions: { bazaar: bazaarExtension(r) } });
 });
