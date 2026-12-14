@@ -410,9 +410,9 @@ export async function callListing(c: Context<{ Bindings: Env }>) {
   const reqs = (await allRequirements(c.env, amount)).filter((q) => q.network.startsWith("eip155:")).map((q) => ({ ...q, payTo: l.payTo }));
   if (!reqs.length) return err(c, 503, "payments_not_configured", "Payments are not switched on yet.");
   const description = `${l.name}: ${l.summary} Sold by ${l.host} through Siro.`;
-  const ctx = { resource: resourceInfo(c, description), extensions: { bazaar: bazaarExtension(r) } };
+  const ctx = { resource: resourceInfo(c, description, r), extensions: { bazaar: bazaarExtension(r) } };
   const payment = readPayment(c);
-  if (payment === null) return paymentRequired(c, reqs, description, { extensions: ctx.extensions, seller: { host: l.host, payTo: l.payTo }, ...(inputError ? { inputError: { code: inputError.code, message: inputError.message } } : {}) });
+  if (payment === null) return paymentRequired(c, reqs, description, r, { extensions: ctx.extensions, seller: { host: l.host, payTo: l.payTo }, ...(inputError ? { inputError: { code: inputError.code, message: inputError.message } } : {}) });
   if (payment === "bad") return paymentError(c, "invalid_payment", "PAYMENT-SIGNATURE could not be read");
   const req = pickRequirements(payment, reqs);
   if (typeof req === "string") return paymentError(c, "invalid_payment", req);
