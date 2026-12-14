@@ -4,6 +4,8 @@ Dates are UTC.
 
 ## 2026-12-14
 
+- TOLLA Pass is no longer recommended in `/docs`, `/start` or `/llms.txt`: TOLLA shut down on 13 December. Any x402 v2 wallet still works.
+- `/roadmap` counts about 21 of 25 outside wallets after tracing the newest payers. One more, `0xfe77…2251`, was funded through a bridge and is not counted yet because its source could not be read.
 - `/cli/siro.tgz`, its checksum and `/cli/latest.json` are served again. The 13 December buyback deploys had left them out; `npm run deploy` now packs the CLI first.
 - The signal watchlist now runs Monday to Friday. Its first run went out on Sunday 13 December because Cloudflare counts Sunday as day 1. Those ten rows stay in the log.
 
