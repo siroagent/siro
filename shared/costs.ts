@@ -59,10 +59,8 @@ export const RATES: Record<string, Rate> = {
   "google/lyria-3": { perCall: 0.04 },
 
   // ---- Workers AI: language models (per million tokens) ----
-  "@cf/moonshotai/kimi-k2.6": { inPerM: 0.95, outPerM: 4 },
   "@cf/zai-org/glm-5.3": { inPerM: 1.4, outPerM: 4.4 },
   "@cf/qwen/qwen3.8-27b": { inPerM: 0.45, outPerM: 3.2 },
-  "@cf/nvidia/nemotron-3-120b-a12b": { inPerM: 0.5, outPerM: 1.5 },
   "@cf/openai/gpt-oss-120b": { inPerM: 0.35, outPerM: 0.75 },
   "@cf/deepseek-ai/deepseek-v4.1-flash-1017": { inPerM: 0.3, outPerM: 1.2 },
   "@cf/meta/llama-4-scout-17b-16e-instruct": { inPerM: 0.27, outPerM: 0.85 },
@@ -79,7 +77,6 @@ export const RATES: Record<string, Rate> = {
 
   // ---- Workers AI: speech ----
   "@cf/deepgram/aura-2-en": { perKChars: 0.03 },
-  "@cf/myshell-ai/melotts": { perSecond: 0.0002 / 60, fallback: 0.002 }, // per audio minute; no length reported: the price
   "@cf/openai/whisper-large-v3-turbo": { perSecond: 0.0005 / 60, fallback: 0.01 }, // per audio minute
 
   // ---- Octio: CREDIT per successful call (www.octio.xyz/openapi.json, read 5 Dec 2026). Counted 1:1 as USD; CREDIT

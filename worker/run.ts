@@ -287,11 +287,6 @@ export async function execute(env: Env, r: Resource, input: Input): Promise<unkn
       const bytes = out instanceof ReadableStream ? await streamBytes(out) : typeof out?.audio === "string" ? null : new Uint8Array(out);
       return { audio: bytes ? `data:audio/mpeg;base64,${b64(bytes)}` : `data:audio/mpeg;base64,${out.audio}` };
     }
-    case "tts-melo": {
-      const out = await ai(env, r.model!, { prompt: input.text, lang: (input.lang as string) ?? "en" });
-      if (typeof out?.audio !== "string") throw new Fail(502, "model_failed", "No audio came back. You were not charged.");
-      return { audio: `data:${out.audio.startsWith("UklGR") ? "audio/wav" : "audio/mpeg"};base64,${out.audio}` };
-    }
     case "stt-whisper": {
       const { bytes } = await fetchCapped(env, input.url as string, "audio/*");
       const out = await ai(env, r.model!, { audio: b64(bytes) });

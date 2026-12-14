@@ -4,6 +4,7 @@ Dates are UTC.
 
 ## 2026-12-14
 
+- Removed three tools whose models Cloudflare retired on 20 November: `kimi-k2-6`, `nemotron-3` and `tts-melo`. Calls to them had been failing since then, and none of those calls was charged. `llm-auto` no longer takes `moonshot` or `nvidia` as a maker. Siro now lists 72 tools.
 - Every 402 quote now names the service (`serviceName: "Siro"`) and carries up to five topic tags, so x402 directories such as Coinbase's Bazaar and Agentic Market can show Siro by name.
 - TOLLA Pass is no longer recommended in `/docs`, `/start` or `/llms.txt`: TOLLA shut down on 13 December. Any x402 v2 wallet still works.
 - `/roadmap` counts about 22 of 25 outside wallets after tracing the newest payers. One of them, `0xfe77…2251`, is not a team wallet but was funded through a bridge whose source could not be read, so it is checked again before any reward is paid.
