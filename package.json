@@ -10,7 +10,8 @@
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.worker.json --noEmit",
     "db:migrate:local": "wrangler d1 migrations apply siro --local",
     "db:migrate:remote": "wrangler d1 migrations apply siro --remote",
-    "deploy": "vite build && wrangler deploy",
+    "pack:cli": "node tools/pack-cli.mjs",
+    "deploy": "npm run pack:cli && vite build && wrangler deploy",
     "cf-typegen": "wrangler types worker/env.d.ts --env-interface Env",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"

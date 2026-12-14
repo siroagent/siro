@@ -136,4 +136,5 @@ export async function onCron(env: Env, cron: string) {
   if (cron === WATCHLIST_CRON) await runWatchlist(env);
   await gradeDue(env);
 }
-export const WATCHLIST_CRON = "0 15 * * 1-5";
+// Day names, not numbers: Cloudflare counts 1 as Sunday, so 1-5 would run Sunday to Thursday.
+export const WATCHLIST_CRON = "0 15 * * MON-FRI";
