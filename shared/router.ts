@@ -5,7 +5,7 @@ import { RESOURCES, toUnits, type Resource } from "./catalog";
 
 export const TIERS = ["fast", "balanced", "frontier"] as const;
 export type Tier = (typeof TIERS)[number];
-export const MAKERS = ["any", "anthropic", "openai", "google", "deepseek", "meta", "moonshot", "zai", "alibaba", "nvidia", "open-weight"] as const;
+export const MAKERS = ["any", "anthropic", "openai", "google", "deepseek", "meta", "zai", "alibaba", "open-weight"] as const;
 export type Maker = (typeof MAKERS)[number];
 
 /** Siro's grouping of its language models, from how each maker positions the model (small and quick, strong
@@ -15,12 +15,10 @@ export const MODEL_INFO: Record<string, { tier: Tier; maker: Exclude<Maker, "any
   "llama-4-scout": { tier: "fast", maker: "meta", openWeight: true },
   "gpt-oss-120b": { tier: "fast", maker: "openai", openWeight: true },
   "deepseek-v4-1-flash": { tier: "fast", maker: "deepseek", openWeight: true },
-  "nemotron-3": { tier: "fast", maker: "nvidia", openWeight: true },
   "qwen-3-8": { tier: "fast", maker: "alibaba", openWeight: true },
   "claude-haiku-4-5": { tier: "fast", maker: "anthropic", openWeight: false },
   "gpt-5-6-luna": { tier: "fast", maker: "openai", openWeight: false },
   "gemini-3-5-flash": { tier: "fast", maker: "google", openWeight: false },
-  "kimi-k2-6": { tier: "balanced", maker: "moonshot", openWeight: true },
   "glm-5-3": { tier: "balanced", maker: "zai", openWeight: true },
   "claude-sonnet-5": { tier: "balanced", maker: "anthropic", openWeight: false },
   "gpt-5-6-terra": { tier: "balanced", maker: "openai", openWeight: false },
