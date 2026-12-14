@@ -5,7 +5,7 @@
 // stablecoin moves payer -> treasury, and nobody here holds a key.
 import type { Context } from "hono";
 import { getAddress, isAddress } from "viem";
-import { PAY_NETWORKS, type PayNetworkKey } from "../shared/catalog";
+import { PAY_NETWORKS, type Category, type PayNetworkKey, type Resource } from "../shared/catalog";
 import { ataOf } from "../shared/solana";
 import { cdpEnabled, cdpFetch } from "./cdp";
 import { solanaCall } from "./solana";
@@ -151,11 +151,32 @@ export async function allRequirements(env: Env, amount: bigint, timeout = MAX_TI
 
 const b64 = (obj: unknown) => btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
 
+/** How x402 directories (the Bazaar, Agentic Market) name Siro. x402 v2 limits: printable ASCII,
+ *  32 characters at most for the name and for each tag, five tags. */
+export const SERVICE_NAME = "Siro";
+const SERVICE_TAGS: Record<Category, string[]> = {
+  llm: ["ai", "llm", "inference", "chat"],
+  image: ["ai", "image", "image-generation"],
+  video: ["ai", "video", "video-generation"],
+  audio: ["ai", "audio", "speech", "music"],
+  vision: ["ai", "vision", "image-analysis"],
+  web: ["web", "scraping", "search"],
+  onchain: ["crypto", "on-chain", "robinhood-chain"],
+  stocks: ["stocks", "tokenized-stocks", "robinhood-chain"],
+  markets: ["market-data", "trading", "finance"],
+  prediction: ["prediction-markets", "polymarket", "odds"],
+  content: ["ai", "content"],
+};
+type Listed = Pick<Resource, "id" | "category">;
+export const serviceTags = (r: Listed) => ["agents", ...(r.id === "cheapest-gpu" ? ["gpu", "compute", "prices"] : SERVICE_TAGS[r.category])];
+
 /** The resource block of a 402, also echoed into settlements for Bazaar indexing. */
-export const resourceInfo = (c: Context<any>, description: string) => ({
+export const resourceInfo = (c: Context<any>, description: string, r: Listed) => ({
   url: new URL(c.req.url).origin + c.req.path,
   description,
   mimeType: "application/json",
+  serviceName: SERVICE_NAME,
+  tags: serviceTags(r),
   iconUrl: `${new URL(c.req.url).origin}/icon-512.png`,
 });
 
@@ -171,12 +192,12 @@ export function payeeOf(reqs: Requirements[]): { name: string; address: string; 
   return { name: PAYEE_NAME, address: PAYEE_ADDRESS, resolves: "ENS universal resolver on Ethereum mainnet; the same address on every EVM network in accepts" };
 }
 
-export function paymentRequired(c: Context<any>, reqs: Requirements[], description: string, extra: Record<string, unknown> = {}) {
+export function paymentRequired(c: Context<any>, reqs: Requirements[], description: string, r: Listed, extra: Record<string, unknown> = {}) {
   const payee = payeeOf(reqs);
   const body = {
     x402Version: 2,
     error: "payment_required",
-    resource: resourceInfo(c, description),
+    resource: resourceInfo(c, description, r),
     accepts: reqs,
     ...(payee ? { payee } : {}),
     ...extra,

@@ -241,9 +241,9 @@ v1.post("/:id", async (c) => {
   const reqs = evmOnly ? (await allRequirements(c.env, amount, r.slow ? SLOW_PAYMENT_SECONDS : undefined)).filter((q) => q.network.startsWith("eip155:")) : await allRequirements(c.env, amount);
   const payment = readPayment(c);
   const description = `${r.name}: ${r.summary}`;
-  const ctx = { resource: resourceInfo(c, description), extensions: { bazaar: bazaarExtension(r) } };
+  const ctx = { resource: resourceInfo(c, description, r), extensions: { bazaar: bazaarExtension(r) } };
   const holderInfo = holder ? { holder: { address: holder.address, siro: Math.floor(holder.siro), tier: holder.tier.name, discountPct: holder.tier.discountPct, fullPriceUsd: Number(full) / 1e6, priceUsd: Number(amount) / 1e6 } } : {};
-  if (payment === null) return paymentRequired(c, reqs, description, { extensions: ctx.extensions, ...holderInfo, ...(picked ? { picked } : {}), ...(inputError ? { inputError: { code: inputError.code, message: inputError.message } } : {}) });
+  if (payment === null) return paymentRequired(c, reqs, description, r, { extensions: ctx.extensions, ...holderInfo, ...(picked ? { picked } : {}), ...(inputError ? { inputError: { code: inputError.code, message: inputError.message } } : {}) });
   if (payment === "bad") return paymentError(c, "invalid_payment", "PAYMENT-SIGNATURE could not be read");
   const req = pickRequirements(payment, reqs);
   if (typeof req === "string") return paymentError(c, "invalid_payment", req);
@@ -327,5 +327,5 @@ v1.get("/:id", async (c) => {
   const reqs = r.slow
     ? (await allRequirements(c.env, toUnits(r.price), SLOW_PAYMENT_SECONDS)).filter((q) => q.network.startsWith("eip155:"))
     : await allRequirements(c.env, toUnits(r.price));
-  return paymentRequired(c, reqs, `${r.name}: ${r.summary}`, { extensions: { bazaar: bazaarExtension(r) } });
+  return paymentRequired(c, reqs, `${r.name}: ${r.summary}`, r, { extensions: { bazaar: bazaarExtension(r) } });
 });

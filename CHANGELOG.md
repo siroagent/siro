@@ -4,6 +4,7 @@ Dates are UTC.
 
 ## 2026-12-14
 
+- Every 402 quote now names the service (`serviceName: "Siro"`) and carries up to five topic tags, so x402 directories such as Coinbase's Bazaar and Agentic Market can show Siro by name.
 - TOLLA Pass is no longer recommended in `/docs`, `/start` or `/llms.txt`: TOLLA shut down on 13 December. Any x402 v2 wallet still works.
 - `/roadmap` counts about 21 of 25 outside wallets after tracing the newest payers. One more, `0xfe77…2251`, was funded through a bridge and is not counted yet because its source could not be read.
 - `/cli/siro.tgz`, its checksum and `/cli/latest.json` are served again. The 13 December buyback deploys had left them out; `npm run deploy` now packs the CLI first.
