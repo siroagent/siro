@@ -265,7 +265,7 @@ app.get("/api/signals", async (c) => {
   c.header("Cache-Control", "public, max-age=120");
   c.header("Access-Control-Allow-Origin", "*");
   return c.json({
-    rules: { horizonHours: HORIZON_S / 3600, flatBelowPct: FLAT_PCT, watchlist: WATCHLIST, watchlistRun: "weekdays 15:00 UTC", price: "on-chain DEX price of the token, else the Chainlink reference; graded on the same source it started from" },
+    rules: { horizonHours: HORIZON_S / 3600, flatBelowPct: FLAT_PCT, watchlist: WATCHLIST, watchlistRun: "weekdays 15:00 UTC", price: "on-chain DEX price of the token (volume-weighted median of its dollar pools, WETH pools when it has none), else the Chainlink reference; graded on the same source it started from" },
     summary: summarize(all.results),
     rows: rows.results.map((r) => ({ ...r, risks: safeList(r.risks) })),
   });

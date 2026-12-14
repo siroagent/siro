@@ -37,3 +37,8 @@
 .sig__empty {
   margin-bottom: 0;
 }
+.sig__note {
+  display: block;
+  max-width: 22rem;
+  margin-top: 4px;
+}
