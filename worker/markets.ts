@@ -168,10 +168,14 @@ export async function stockQuote(env: Env, ref: string) {
           })
           .catch(() => null)
       : Promise.resolve(null),
-    tokenMarket(env, "robinhood", s.address),
+    tokenMarket(env, "robinhood", s.address, "direct"),
   ]);
-  const dexPrice = dex.market?.priceUsd ?? null;
+  // With no dollar or WETH pool behind it, a token price far from the real share is more likely wrong than a premium.
+  const m = dex.market;
+  const unbacked = m && reference && m.priceUsd && !m.priceFrom.endsWith(" pool") && Math.abs(m.priceUsd / reference.priceUsd - 1) > 0.03;
+  const market = unbacked ? null : m;
+  const dexPrice = market?.priceUsd ?? null;
   const premiumPct = reference && dexPrice ? Math.round((dexPrice / reference.priceUsd - 1) * 10000) / 100 : null;
   if (!reference && !dexPrice) throw new Fail(502, "no_price", `No reference or DEX price for ${s.symbol} right now. You were not charged.`);
-  return { stock: { symbol: s.symbol, name: s.name, address: s.address, multiplier: s.multiplier }, reference, dex: dex.market, pools: dex.pools.slice(0, 3), premiumPct };
+  return { stock: { symbol: s.symbol, name: s.name, address: s.address, multiplier: s.multiplier }, reference, dex: market, pools: dex.pools.slice(0, 3), premiumPct };
 }

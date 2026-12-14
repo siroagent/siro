@@ -10,6 +10,11 @@ const STABLE: Record<NetworkKey, { address: Address; symbol: string }> = {
   base: { address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", symbol: "USDC" },
 };
 
+const WETH: Record<NetworkKey, string> = {
+  robinhood: "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+  base: "0x4200000000000000000000000000000000000006",
+};
+
 export function networkOf(v: unknown): NetworkKey {
   if (v === undefined || v === null || v === "") return "robinhood";
   const s = String(v).toLowerCase();
@@ -120,7 +125,7 @@ async function gecko(env: Env, path: string) {
 
 const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
 
-function pool(p: any, included: any[] = []) {
+function pool(p: any, included: any[] = [], net: NetworkKey) {
   const a = p.attributes ?? {};
   const baseId = p.relationships?.base_token?.data?.id;
   const tok = included.find((t) => t.id === baseId)?.attributes;
@@ -129,7 +134,7 @@ function pool(p: any, included: any[] = []) {
     address: a.address,
     dex: p.relationships?.dex?.data?.id ?? null,
     baseToken: tok ? { address: tok.address, symbol: tok.symbol, name: tok.name } : baseId ? { address: String(baseId).split("_").pop() } : null,
-    priceUsd: num(a.base_token_price_usd),
+    priceUsd: poolPrice(p, net),
     liquidityUsd: num(a.reserve_in_usd),
     fdvUsd: num(a.fdv_usd),
     marketCapUsd: num(a.market_cap_usd),
@@ -141,25 +146,69 @@ function pool(p: any, included: any[] = []) {
   };
 }
 
-export async function tokenMarket(env: Env, net: NetworkKey, address: Address) {
+/** Pools thinner than this do not set a price. */
+const MIN_POOL_USD = 5_000;
+
+const side = (p: any, k: "base_token" | "quote_token") => String(p.relationships?.[k]?.data?.id ?? "").split("_").pop()!.toLowerCase();
+const dollarQuoted = (p: any, net: NetworkKey) => side(p, "quote_token") === STABLE[net].address.toLowerCase();
+
+/**
+ * A pool's price in dollars. Against the chain's dollar it is the ratio of the two prices GeckoTerminal gives, with
+ * USDG or USDC counted as $1: on 14 Dec 2026 it listed SPY at $666 and USDG at $0.946 in a pool trading at $704.
+ */
+export function poolPrice(p: any, net: NetworkKey): number | null {
+  const base = num(p.attributes?.base_token_price_usd);
+  const quote = num(p.attributes?.quote_token_price_usd);
+  return base && quote && dollarQuoted(p, net) ? base / quote : base;
+}
+
+/** Pools where the token trades straight against the chain's dollar or WETH. */
+export function directPools(raw: any[], net: NetworkKey, address: string): any[] {
+  return raw.filter((p) => side(p, "base_token") === address.toLowerCase() && (dollarQuoted(p, net) || side(p, "quote_token") === WETH[net]));
+}
+
+/**
+ * The pool whose price stands for the token: the volume-weighted median of its dollar pools, or of its WETH pools
+ * when it has no dollar pool. GeckoTerminal's own token price follows the top pool, whatever that is paired with.
+ */
+export function pricePool(raw: any[], net: NetworkKey, address: string): any | null {
+  const direct = directPools(raw, net, address)
+    .map((p) => ({ p, price: poolPrice(p, net) ?? 0, vol: Number(p.attributes?.volume_usd?.h24), liq: Number(p.attributes?.reserve_in_usd) }))
+    .filter((x) => x.price > 0 && x.vol > 0 && x.liq >= MIN_POOL_USD)
+    .sort((a, b) => a.price - b.price);
+  const dollars = direct.filter((x) => dollarQuoted(x.p, net));
+  const usable = dollars.length ? dollars : direct;
+  const half = usable.reduce((s, x) => s + x.vol, 0) / 2;
+  let seen = 0;
+  for (const x of usable) if ((seen += x.vol) >= half) return x.p;
+  return null;
+}
+
+export async function tokenMarket(env: Env, net: NetworkKey, address: Address, only?: "direct") {
   try {
     const [t, j] = await Promise.all([
       gecko(env, `/networks/${NETWORKS[net].gecko}/tokens/${address.toLowerCase()}`),
       gecko(env, `/networks/${NETWORKS[net].gecko}/tokens/${address.toLowerCase()}/pools?page=1&include=base_token`),
     ]);
     const a = t?.data?.attributes ?? {};
-    const pools = (j.data ?? []).slice(0, 5).map((p: any) => pool(p, j.included));
-    // 24h change comes from the deepest pool where this token is the base side.
-    const own = (j.data ?? []).find((p: any) => String(p.relationships?.base_token?.data?.id ?? "").toLowerCase().endsWith(address.toLowerCase()));
+    const raw: any[] = j.data ?? [];
+    const pools = (only ? directPools(raw, net, address) : raw).slice(0, 5).map((p: any) => pool(p, j.included, net));
+    const priced = pricePool(raw, net, address);
+    // 24h change comes from the pool that sets the price, else the deepest one where this token is the base side.
+    const own = priced ?? raw.find((p: any) => String(p.relationships?.base_token?.data?.id ?? "").toLowerCase().endsWith(address.toLowerCase()));
+    const price = priced ? poolPrice(priced, net) : num(a.price_usd);
+    // FDV and market cap come with GeckoTerminal's token price; keep them in step with the price used here.
+    const scaled = (v: unknown) => (num(v) !== null && price && Number(a.price_usd) > 0 ? num(v)! * (price / Number(a.price_usd)) : num(v));
     return {
-      market: a.price_usd
+      market: priced || a.price_usd
         ? {
-            priceUsd: num(a.price_usd),
+            priceUsd: price,
+            priceFrom: priced ? `${priced.attributes.name} pool` : "GeckoTerminal token price",
             liquidityUsd: num(a.total_reserve_in_usd),
             volume24hUsd: num(a.volume_usd?.h24),
             change24h: own ? num(own.attributes?.price_change_percentage?.h24) : null,
-            fdvUsd: num(a.fdv_usd),
-            marketCapUsd: num(a.market_cap_usd),
+            fdvUsd: scaled(a.fdv_usd),
+            marketCapUsd: scaled(a.market_cap_usd),
           }
         : null,
       pools,
@@ -173,7 +222,7 @@ export async function tokenMarket(env: Env, net: NetworkKey, address: Address) {
 export async function poolList(env: Env, net: NetworkKey, kind: "trending" | "new") {
   const path = kind === "trending" ? `/networks/${NETWORKS[net].gecko}/trending_pools?page=1&include=base_token` : `/networks/${NETWORKS[net].gecko}/new_pools?page=1&include=base_token`;
   const j = await gecko(env, path);
-  return (j.data ?? []).slice(0, 15).map((p: any) => pool(p, j.included));
+  return (j.data ?? []).slice(0, 15).map((p: any) => pool(p, j.included, net));
 }
 
 // ---- Contract check ----

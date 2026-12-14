@@ -1,6 +1,7 @@
 // Stock Token Signal and its public track record. Every signal, paid or from the daily watchlist run, is written
 // to signal_log with the price it starts from, then graded 24 hours later against the same source. Wins and
-// losses both stay: rows are never edited after grading and never deleted.
+// losses both stay: rows are never deleted. A row that started from a wrong price is marked void by a migration,
+// with the reason in its note.
 import { stockList, stockQuote } from "./markets";
 import { FAST_MODEL, chatJson } from "./run";
 
@@ -106,7 +107,7 @@ export async function gradeDue(env: Env, now = Math.floor(Date.now() / 1000)) {
   }
 }
 
-export type Row = { id: number; symbol: string; source: string; stance: string; summary: string; risks: string; basis: string; entry: number; reference: number | null; dex: number | null; premium_pct: number | null; liquidity: number | null; at: number; due: number; exit: number | null; move_pct: number | null; result: string | null; graded_at: number | null };
+export type Row = { id: number; symbol: string; source: string; stance: string; summary: string; risks: string; basis: string; entry: number; reference: number | null; dex: number | null; premium_pct: number | null; liquidity: number | null; at: number; due: number; exit: number | null; move_pct: number | null; result: string | null; graded_at: number | null; note: string | null };
 
 /** Totals over every graded row. Hit rate counts wins against losses; flat calls are shown, not counted. */
 export function summarize(rows: Pick<Row, "stance" | "result" | "move_pct">[]) {

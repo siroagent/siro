@@ -376,7 +376,7 @@ export const RESOURCES: Resource[] = [
     name: "Token Snapshot",
     category: "onchain",
     price: "0.005",
-    summary: "Name, supply and decimals read from the chain, plus price, liquidity and volume from the top pool.",
+    summary: "Name, supply and decimals read from the chain, plus price, liquidity and volume from its pools.",
     provider: "Siro · GeckoTerminal",
     returns: "{ token, market, pools }",
     fields: [TOKEN, NETWORK],
