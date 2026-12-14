@@ -6,6 +6,7 @@ import { Fail } from "./fail";
 import { cheapestGpu, findMarket, normalizeMarket, predictionMarkets, priceHistory, stockTokens } from "./markets";
 import { recordSignal, stockSignal } from "./signals";
 import { addressOf, contractCheck, gasNow, networkOf, poolList, readToken, tokenMarket, walletBalances } from "./onchain";
+import { runGateway } from "./gateway";
 import { premiumReady, runPremium } from "./premium";
 import { runOctio } from "./octio";
 import { meterOf } from "./meter";
@@ -255,6 +256,7 @@ async function runRouter(env: Env, input: Input): Promise<unknown> {
 export async function execute(env: Env, r: Resource, input: Input): Promise<unknown> {
   if (r.id === "llm-auto") return runRouter(env, input);
   if (r.via === "octio") return runOctio(env, r, input);
+  if (r.via === "gateway") return runGateway(env, r, input);
   if (r.via) return runPremium(env, r, input);
 
   if (r.category === "llm") {

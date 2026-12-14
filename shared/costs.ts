@@ -16,14 +16,16 @@ type Rate =
 
 export const RATES: Record<string, Rate> = {
   // ---- Replicate: language models (per million tokens) ----
-  "anthropic/claude-opus-5.5": { inPerM: 4, outPerM: 20 },
-  "anthropic/claude-sonnet-5": { inPerM: 2, outPerM: 10 },
-  "anthropic/claude-4.5-haiku": { inPerM: 1, outPerM: 5 },
   "openai/gpt-5.6-sol": { inPerM: 2, outPerM: 10 },
   "openai/gpt-5.6-terra": { inPerM: 2.5, outPerM: 15 },
   "openai/gpt-5.6-luna": { inPerM: 1, outPerM: 6 },
-  "google/gemini-3.1-pro": { inPerM: 2, outPerM: 12 }, // prompts are capped far below the 200k tier
-  "google/gemini-3.5-flash": { inPerM: 1.5, outPerM: 9 },
+
+  // ---- Cloudflare AI Gateway: the makers' token prices plus Cloudflare's 5% fee on credits (read 14 Dec 2026) ----
+  "anthropic/claude-opus-5.5": { inPerM: 4.2, outPerM: 21 },
+  "anthropic/claude-sonnet-5": { inPerM: 2.1, outPerM: 10.5 },
+  "anthropic/claude-haiku-4.5": { inPerM: 1.05, outPerM: 5.25 },
+  "google/gemini-3.1-pro": { inPerM: 2.1, outPerM: 12.6 }, // prompts are capped far below the 200k tier
+  "google/gemini-3.5-flash": { inPerM: 1.575, outPerM: 9.45 },
 
   // ---- Replicate: images, at the settings in shared/catalog.ts ----
   "google/nano-banana-pro": { perCall: 0.15 }, // 1K

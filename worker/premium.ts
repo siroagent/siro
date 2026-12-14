@@ -1,4 +1,4 @@
-// Premium models, all on Replicate: frontier LLMs, image, video and audio.
+// Premium models on Replicate: GPT text models, image, video and audio. Claude and Gemini are in gateway.ts.
 // Same contract as run.ts: throw Fail for anything that should not be charged.
 import type { Resource } from "../shared/catalog";
 import { Fail } from "./fail";
@@ -11,8 +11,7 @@ export const premiumReady = (env: Env, r: Resource) => (r.via === "replicate" ? 
 
 /** Longest a job may run before we give up. Slow jobs must finish inside the payment window (300 s)
  *  with room left to settle; quick ones inside the 120 s window. */
-// A model that thinks first (Opus 5.5) can use its whole 8192-token cap, about 95 s; 110 s still settles inside the 120 s payment window.
-const DEADLINE_MS = { slow: 240_000, quick: 90_000, think: 110_000 };
+const DEADLINE_MS = { slow: 240_000, quick: 90_000 };
 export const SLOW_PAYMENT_SECONDS = 300;
 
 function upstreamFail(id: string, status: number, message?: string): Fail {
@@ -36,8 +35,7 @@ export function inputFor(r: Resource, input: Input): Record<string, unknown> {
     // A model without a system input gets the instructions in front of the prompt.
     b.prompt = system && !keys.system ? `${system}\n\n${input.prompt}` : input.prompt;
     if (system && keys.system) b[keys.system] = system;
-    // Opus 5.5 always thinks and its cap counts the thinking, so it gets headroom on top of the caller's answer budget.
-    b[keys.max] = ((input.max_tokens as number) ?? 1024) + (r.think ?? 0);
+    b[keys.max] = (input.max_tokens as number) ?? 1024;
     return b;
   }
   if (r.category === "image" || r.category === "video") {
@@ -89,7 +87,7 @@ async function call(id: string, url: string, init: RequestInit, ms: number): Pro
 
 /** Create the prediction and hold for up to 60 s; anything slower is polled until the deadline. */
 async function predict(env: Env, r: Resource, input: Record<string, unknown>): Promise<any> {
-  const deadline = Date.now() + (r.slow ? DEADLINE_MS.slow : r.think ? DEADLINE_MS.think : DEADLINE_MS.quick);
+  const deadline = Date.now() + (r.slow ? DEADLINE_MS.slow : DEADLINE_MS.quick);
   const left = () => deadline - Date.now();
   // Every request to Replicate stops at the deadline too, so a request that hangs can't outlive the payment window.
   let p = await call(r.id, `https://api.replicate.com/v1/models/${r.model}/predictions`, { method: "POST", headers: headers(env, 60), body: JSON.stringify({ input }) }, Math.min(70_000, left()));

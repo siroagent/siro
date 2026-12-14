@@ -2,17 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RETRIES, checkAnswer, pickModel, readCheck, retryLadder } from "../shared/router";
 import { toUnits } from "../shared/catalog";
 
-// Anthropic models all run through runPremium, so the router's model calls can be scripted here.
+// Every frontier model runs through runPremium or runGateway, so the router's model calls can be scripted here.
 const answers: Record<string, string> = {};
 const calls: string[] = [];
-vi.mock("../worker/premium", () => ({
-  premiumReady: () => true,
-  SLOW_PAYMENT_SECONDS: 600,
-  runPremium: async (_env: unknown, r: { id: string; name: string }) => {
-    calls.push(r.id);
-    return { text: answers[r.id] ?? "", model: r.name };
-  },
-}));
+const scripted = async (_env: unknown, r: { id: string; name: string }) => {
+  calls.push(r.id);
+  return { text: answers[r.id] ?? "", model: r.name };
+};
+vi.mock("../worker/premium", () => ({ premiumReady: () => true, SLOW_PAYMENT_SECONDS: 600, runPremium: (...a: [unknown, any]) => scripted(...a) }));
+vi.mock("../worker/gateway", () => ({ runGateway: (...a: [unknown, any]) => scripted(...a) }));
 const { execute } = await import("../worker/run");
 const { Fail } = await import("../worker/fail");
 const { ROUTER } = await import("../shared/catalog");
@@ -100,7 +98,7 @@ describe("retryLadder", () => {
 });
 
 describe("router with a check", () => {
-  // frontier, any maker: GPT-5.6 Sol $0.04, Gemini 3.1 Pro $0.045, Claude Opus 5.5 $0.23, all run through runPremium.
+  // frontier, any maker: GPT-5.6 Sol $0.04, Gemini 3.1 Pro $0.045, Claude Opus 5.5 $0.23, all scripted above.
   const input = { prompt: "Summarise", tier: "frontier", must_include: "risk" };
 
   it("returns the first answer that passes, and the caller pays only the quoted model", async () => {
