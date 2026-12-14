@@ -2,6 +2,11 @@
 
 Dates are UTC.
 
+## 2026-12-14
+
+- `/cli/siro.tgz`, its checksum and `/cli/latest.json` are served again. The 13 December buyback deploys had left them out; `npm run deploy` now packs the CLI first.
+- The signal watchlist now runs Monday to Friday. Its first run went out on Sunday 13 December because Cloudflare counts Sunday as day 1. Those ten rows stay in the log.
+
 ## 2026-12-13
 
 - Weekly buyback: a week where outside revenue reaches $200 now buys $SIRO with all of that revenue (was 20%), and all of it is burned. Under $200 it stays 10% of the week's $SIRO trading fees.

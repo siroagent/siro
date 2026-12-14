@@ -46,3 +46,12 @@ describe("signal summary", () => {
     expect(summarize([]).hitRatePct).toBeNull();
   });
 });
+
+describe("watchlist schedule", () => {
+  it("uses the same cron string as wrangler.jsonc, with day names (Cloudflare's 1 is Sunday)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { WATCHLIST_CRON } = await import("../worker/signals");
+    expect(WATCHLIST_CRON).toContain("MON-FRI");
+    expect(readFileSync("wrangler.jsonc", "utf8")).toContain(`"${WATCHLIST_CRON}"`);
+  });
+});

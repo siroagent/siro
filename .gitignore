@@ -17,7 +17,7 @@ docs/siro-*.md
 scripts/
 tools/fill_after_launch.py
 tools/shoot.mjs
-public/cli/*.tgz
+public/cli/
 cli/node_modules
 cli/dist
 .DS_Store
