@@ -23,8 +23,8 @@ const read = (): { checkedAt: number; latest: string | null } => {
   }
 };
 
-export const updateLine = (latest: string | null, current: string, base: string) =>
-  latest && newer(latest, current) ? `siro ${latest} is out (this is ${current}). Update: npm i -g ${base}/cli/siro.tgz` : null;
+export const updateLine = (latest: string | null, current: string) =>
+  latest && newer(latest, current) ? `siro ${latest} is out (this is ${current}). Update: npm i -g siroagent` : null;
 
 /** The update line, or null. Uses the cached answer when it is under a day old. */
 export async function updateNotice(current: string, base = "https://siroagent.com"): Promise<string | null> {
@@ -42,5 +42,5 @@ export async function updateNotice(current: string, base = "https://siroagent.co
       /* offline or slow: try again next time */
     }
   }
-  return updateLine(s.latest, current, base);
+  return updateLine(s.latest, current);
 }

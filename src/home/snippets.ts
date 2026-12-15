@@ -16,7 +16,7 @@ export function curlFor(r: Resource): string {
 
 export function cliFor(r: Resource): string {
   const args = Object.entries(exampleInput(r)).map(([k, v]) => `${k}=${word(String(v))}`);
-  return ["npm i -g https://siroagent.com/cli/siro.tgz", "siro init", "siro limits --per-payment 0.10 --per-day 1", `siro call ${r.id} ${args.join(" ")}`.trim()].join("\n");
+  return ["npm i -g siroagent", "siro init", "siro limits --per-payment 0.10 --per-day 1", `siro call ${r.id} ${args.join(" ")}`.trim()].join("\n");
 }
 
 // The local server reads the keystore password from its env; without it `siro mcp` stops at start.

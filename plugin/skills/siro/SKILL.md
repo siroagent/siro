@@ -33,7 +33,7 @@ For text, prefer the `llm-auto` tool: give it `prompt`, a `tier` (`fast`, `balan
 The user runs these in their own terminal, because `init` asks for a password:
 
 ```bash
-npm i -g https://siroagent.com/cli/siro.tgz
+npm i -g siroagent
 siro init
 siro limits --per-payment 0.1 --per-day 1
 siro address
@@ -51,7 +51,7 @@ Installed as a skill only (`npx skills add siroagent/siro`, or read from https:/
 
 In every case `SIRO_PASSWORD` comes from the environment the client starts in. Never write the password itself into a config file.
 
-Without any server, `npx -y --package=https://siroagent.com/cli/siroagent-0.1.7.tgz siro resources <words>` still lists tools and prices, with no wallet.
+Without any server, `npx -y siroagent@0.1.8 resources <words>` still lists tools and prices, with no wallet.
 
 ## $SIRO holders
 

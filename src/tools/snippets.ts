@@ -28,7 +28,7 @@ const cliValue = (v: string | number) => {
 export function cliSnippet(r: Resource, input: Example) {
   return [
     "# once: install (Node 20+), then make a wallet encrypted with your password",
-    "npm i -g https://siroagent.com/cli/siro.tgz",
+    "npm i -g siroagent",
     "siro init",
     "",
     ["siro call", r.id, ...Object.entries(input).map(([k, v]) => `${k}=${cliValue(v)}`)].join(" "),

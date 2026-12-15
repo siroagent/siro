@@ -33,7 +33,7 @@ export function llmsTxt(env: Env, origin: string): string {
     "",
     `- HTTP: ${origin}/v1/<id>. Catalog with input schemas: ${origin}/v1/resources. OpenAPI: ${origin}/openapi.json`,
     `- Remote MCP: ${origin}/mcp (tools siro_resources, siro_resource_schema, siro_call, siro_discover, siro_tokens)`,
-    `- CLI and local MCP with a capped wallet: npm i -g ${origin}/cli/siro.tgz, then siro init, siro call <id>, siro mcp. Default caps: $0.10 a payment, $1 a day; the owner changes them with siro limits.`,
+    `- CLI and local MCP with a capped wallet: npm i -g siroagent, then siro init, siro call <id>, siro mcp. Default caps: $0.10 a payment, $1 a day; the owner changes them with siro limits.`,
     "- Bring your own x402 v2 wallet: any client that pays the exact scheme works. A failed call is never settled, so read authorizationState on-chain after the signature expires to free the budget it held.",
     `- Skill for agents: ${origin}/skill.md. Docs: ${origin}/docs. Public ledger of every paid call: ${origin}/api/ledger. Failed paid calls, none charged: ${origin}/api/failures`,
     "",

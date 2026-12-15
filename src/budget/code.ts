@@ -11,7 +11,7 @@ const EXAMPLE_FIELD = EXAMPLE.fields[0];
 function commands() {
   const l = limits();
   return [
-    { cmd: "npm i -g https://siroagent.com/cli/siro.tgz", says: "Installs the siro command. Needs Node 20 or newer." },
+    { cmd: "npm i -g siroagent", says: "Installs the siro command. Needs Node 20 or newer." },
     { cmd: "siro init --import", says: "Asks for this browser's key (show it under Key) and a password, then keeps the key encrypted. Plain siro init makes a separate wallet." },
     {
       cmd: `siro limits --per-payment ${plain(l.perPayment)} --per-day ${plain(l.perDay)} --per-swap ${plain(l.perSwap)}`,

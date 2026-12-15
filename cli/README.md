@@ -1,4 +1,6 @@
-# siro
+# siroagent
+
+The `siro` command, SDK and MCP server from [siroagent.com](https://siroagent.com).
 
 An x402 wallet for agents. It pays on Robinhood Chain, Base, Solana, Arbitrum and Polygon from one local, encrypted key that can:
 
@@ -11,9 +13,11 @@ Every payment is checked against a per-payment cap and a daily cap before anythi
 ## Install
 
 ```bash
-npm i -g https://siroagent.com/cli/siro.tgz
+npm i -g siroagent
 siro init
 ```
+
+Needs Node 20 or newer. The package is `siroagent`; the one named `siro` on npm is not ours. To look around without installing or making a wallet: `npx siroagent resources`.
 
 `init` creates a key and encrypts it with your password (scrypt + AES-256-GCM) in `~/.siro/keystore.json`. Back it up with `siro export-key`. Then send a few dollars of USDC on Solana to the Solana address it prints, or USDG (Robinhood Chain) or USDC (Base, Arbitrum, Polygon) to its EVM address.
 
