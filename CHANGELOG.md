@@ -2,6 +2,13 @@
 
 Dates are UTC.
 
+## 2026-12-15
+
+- CLI 0.1.8, the first version on npm: `npm i -g siroagent`. The npm package named `siro` is not ours. `/cli/siro.tgz` stays up with the same package.
+- 0.1.8 carries the 13 December swap checks (router allowlist, checks on the built transaction). They had gone into `/cli/siro.tgz` without a new version number, so a 0.1.7 installed before that does not have them and was not told to update.
+- 0.1.8 moves viem and the MCP SDK's `cross-spawn` to versions without known advisories (`ws` memory exhaustion, `cross-spawn` command injection on Windows).
+- The agent plugin starts the local wallet from npm. Later CLI versions are published from GitHub Actions when a version tag is pushed, with no npm token in the repository.
+
 ## 2026-12-14
 
 - Winter season, from 16 to 26 December: the site puts up a candy-cane S, snow, and a string of lights where each bulb is one of the latest paid calls. It starts and ends by the clock.

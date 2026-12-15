@@ -20,10 +20,10 @@ describe("agent plugin", () => {
     for (const p of ["plugin/.mcp.json", "plugin/cursor/mcp.json"]) {
       const s = json(p).mcpServers;
       expect(s["siro-catalog"].url).toBe("https://siroagent.com/mcp");
-      expect(s.siro.args).toContain(`--package=https://siroagent.com/cli/siroagent-${CLI}.tgz`);
+      expect(s.siro.args).toContain(`siroagent@${CLI}`);
       expect(JSON.stringify(s.siro.env)).toMatch(/\$\{(env:)?SIRO_PASSWORD\}/);
     }
-    expect(readFileSync("plugin/skills/siro/SKILL.md", "utf8")).toContain(`siroagent-${CLI}.tgz`);
+    expect(readFileSync("plugin/skills/siro/SKILL.md", "utf8")).toContain(`npx -y siroagent@${CLI} resources`);
   });
 
   it("keeps the directory plugin read-only: only the remote catalog, no local server, no credential", () => {

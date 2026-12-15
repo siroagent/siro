@@ -36,9 +36,9 @@ describe("CLI update notice", () => {
   });
 
   it("prints one update line only when this version is older", () => {
-    expect(updateLine("0.1.8", "0.1.7", "https://siroagent.com")).toBe("siro 0.1.8 is out (this is 0.1.7). Update: npm i -g https://siroagent.com/cli/siro.tgz");
-    expect(updateLine("0.1.7", "0.1.7", "https://siroagent.com")).toBeNull();
-    expect(updateLine(null, "0.1.7", "https://siroagent.com")).toBeNull();
+    expect(updateLine("0.1.8", "0.1.7")).toBe("siro 0.1.8 is out (this is 0.1.7). Update: npm i -g siroagent");
+    expect(updateLine("0.1.7", "0.1.7")).toBeNull();
+    expect(updateLine(null, "0.1.7")).toBeNull();
   });
 });
 

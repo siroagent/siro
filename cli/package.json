@@ -1,6 +1,6 @@
 {
   "name": "siroagent",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Siro for agents: an encrypted local wallet that pays x402 resources, discovers and pays third-party x402 services (USDG on Robinhood Chain; USDC on Solana, Base, Arbitrum, Polygon), and swaps on Robinhood Chain and Base. CLI, SDK and MCP server.",
   "type": "module",
   "bin": {
@@ -45,7 +45,7 @@
     "@noble/curves": "^1.9.7",
     "@noble/hashes": "^1.8.0",
     "@scure/base": "^1.2.6",
-    "viem": "^2.58.4",
+    "viem": "^2.58.13",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -60,5 +60,8 @@
   },
   "bugs": {
     "url": "https://github.com/siroagent/siro/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

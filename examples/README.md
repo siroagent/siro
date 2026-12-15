@@ -16,7 +16,7 @@ A run costs well under one cent. The wallet signs each payment only inside the c
 ## Before any of them
 
 ```bash
-npm i -g https://siroagent.com/cli/siro.tgz
+npm i -g siroagent
 siro init                                   # asks for a password
 siro limits --per-payment 0.05 --per-day 0.5
 siro address                                # fund with $1 of USDG on Robinhood Chain or USDC on Base

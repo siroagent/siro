@@ -42,7 +42,7 @@ curl -i -X POST https://siroagent.com/v1/gas-now -H 'content-type: application/j
 
 ```bash
 # The CLI keeps an encrypted wallet on your machine and pays within its caps.
-npm i -g https://siroagent.com/cli/siro.tgz
+npm i -g siroagent
 siro init
 siro limits --per-payment 0.1 --per-day 1
 siro call gas-now network=robinhood

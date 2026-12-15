@@ -344,7 +344,7 @@ console.log(out.result, out.receipt?.tx);</code></pre>
         <figure class="code-box display">
           <figcaption class="display__bar"><b id="code-cli">Install and first calls</b><span class="code-box__end"><span>Shell</span><button class="key key--sm" type="button" id="copy-cli" data-copy aria-labelledby="copy-cli code-cli">Copy</button></span></figcaption>
 <pre class="code" tabindex="0" role="group" aria-labelledby="code-cli"><code><span class="c"># Node 20 or later</span>
-npm i -g https://siroagent.com/cli/siro.tgz
+npm i -g siroagent
 
 <span class="c"># A new wallet, encrypted. It prints the addresses to fund.</span>
 siro init
@@ -431,7 +431,7 @@ siro history</code></pre>
         <p>The package that installs the CLI is also an SDK. Its npm name is <code class="inline">siroagent</code>.</p>
         <figure class="code-box display">
           <figcaption class="display__bar"><b id="code-sdk">agent.mjs</b><span class="code-box__end"><span>JavaScript</span><button class="key key--sm" type="button" id="copy-sdk" data-copy aria-labelledby="copy-sdk code-sdk">Copy</button></span></figcaption>
-<pre class="code" tabindex="0" role="group" aria-labelledby="code-sdk"><code><span class="c">// npm i https://siroagent.com/cli/siro.tgz</span>
+<pre class="code" tabindex="0" role="group" aria-labelledby="code-sdk"><code><span class="c">// npm i siroagent</span>
 <span class="k">import</span> { Siro } <span class="k">from</span> <span class="s">"siroagent"</span>;
 
 <span class="k">const</span> siro = <span class="k">new</span> Siro({
