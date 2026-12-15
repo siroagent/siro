@@ -2,6 +2,10 @@
 
 Dates are UTC.
 
+## 2026-12-16
+
+- Docs and the Sell page now say it plainly: the $SIRO holder discount covers Siro's own tools. Tools listed by sellers charge everyone the list price, and the seller receives all of it. Nothing changed in how payments work.
+
 ## 2026-12-15
 
 - CLI 0.1.8, the first version on npm: `npm i -g siroagent`. The npm package named `siro` is not ours. `/cli/siro.tgz` stays up with the same package.

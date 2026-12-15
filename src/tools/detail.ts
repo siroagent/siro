@@ -610,7 +610,7 @@ function wireDeck(r: Resource) {
   const freeKey = document.getElementById("free") as HTMLButtonElement | null;
   const holderTool = FREE_TOOLS.includes(r.id);
   const kind = grantKind(r.category);
-  const tierText = `1M $SIRO gets ${TIERS[1].discountPct}% off every tool, 10M gets ${TIERS[0].discountPct}%`;
+  const tierText = `1M $SIRO gets ${TIERS[1].discountPct}% off every Siro tool, 10M gets ${TIERS[0].discountPct}%`;
   let holderFor = "";
   const paintHolder = () => {
     // The door price is lower than any holder price, and its line takes this place.

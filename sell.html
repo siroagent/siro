@@ -52,7 +52,7 @@
           <div><dt>Request</dt><dd><code class="inline">POST</code> to your endpoint, a JSON body with the fields you define, already checked against them.</dd></div>
           <div><dt>Headers</dt><dd><code class="inline">x-siro-secret</code>, <code class="inline">x-siro-payer</code> (the buyer's address) and <code class="inline">x-siro-network</code>.</dd></div>
           <div><dt>Answer</dt><dd>A 2xx JSON response within 60 seconds, 1 MB at most. That is the result the buyer gets.</dd></div>
-          <div><dt>Money</dt><dd>The buyer signs a transfer to your address for the exact price. It settles after your answer, on Robinhood Chain (USDG) or Base, Arbitrum or Polygon (USDC). Nothing passes through Siro.</dd></div>
+          <div><dt>Money</dt><dd>The buyer signs a transfer to your address for the exact price. The $SIRO holder discount covers Siro's own tools only, so you always receive your full price. It settles after your answer, on Robinhood Chain (USDG) or Base, Arbitrum or Polygon (USDC). Nothing passes through Siro.</dd></div>
           <div><dt>Failures</dt><dd>An error, a timeout or a non-JSON answer is not charged. Five failures in a row pause the listing until you resume it.</dd></div>
         </dl>
       </section>
