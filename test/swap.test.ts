@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseUnits, type Address } from "viem";
-import { MAX_SLIPPAGE_BPS, NATIVE, ROUTERS, SwapError, TOKENS, checkBuild, quoteSwap, type SwapQuote } from "../shared/swap";
+import { MAX_SLIPPAGE_BPS, NATIVE, ROUTERS, SwapError, TOKENS, checkBuild, executeSwap, quoteSwap, type SwapQuote } from "../shared/swap";
 
 const ROUTER = ROUTERS.robinhood[0];
 const EVIL: Address = "0x1111111111111111111111111111111111111111";
@@ -80,5 +80,25 @@ describe("checkBuild", () => {
 
   it("treats ETH as native by its placeholder address", () => {
     expect(ETH.address).toBe(NATIVE);
+  });
+});
+
+describe("swap gas limit", () => {
+  const send = async (estimateGas: () => Promise<bigint>) => {
+    const sent: { to: string; gas?: bigint; value?: bigint }[] = [];
+    const client = { getBalance: async () => parseUnits("1", 18), estimateGas, waitForTransactionReceipt: async () => ({ status: "success" }) };
+    const wallet = { account: { address: FROM }, chain: undefined, sendTransaction: async (t: (typeof sent)[number]) => (sent.push(t), "0xabc") };
+    const fetchBuild = (async () => new Response(JSON.stringify({ data: build() }))) as unknown as typeof fetch;
+    await executeSwap({ quote: quote(), wallet: wallet as any, client: client as any, fetch: fetchBuild });
+    return sent;
+  };
+
+  it("leaves 25% over the estimate", async () => {
+    expect(await send(async () => 200_000n)).toMatchObject([{ to: ROUTER, gas: 250_000n, value: amountIn }]);
+  });
+
+  it("lets the wallet estimate when the RPC gives no estimate", async () => {
+    const [tx] = await send(async () => Promise.reject(new Error("rpc down")));
+    expect(tx.gas).toBeUndefined();
   });
 });
