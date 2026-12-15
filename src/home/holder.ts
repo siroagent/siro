@@ -22,7 +22,7 @@ export function mountHolderCheck() {
       const h = (await r.json()) as { siro: number; held24h?: number; tier: { name: string; discountPct: number; freePerDay: number } | null; freeLeftToday: number };
       const held = `${Math.floor(h.siro).toLocaleString("en-US")} $SIRO`;
       out.textContent = h.tier
-        ? `${held}: ${h.tier.discountPct}% off every tool, ${h.freeLeftToday} of ${h.tier.freePerDay} free data runs left today.`
+        ? `${held}: ${h.tier.discountPct}% off every Siro tool, ${h.freeLeftToday} of ${h.tier.freePerDay} free data runs left today.`
         : h.siro >= 1_000_000
           ? `${held}, ${Math.floor(h.held24h ?? 0).toLocaleString("en-US")} of it held for 24 hours: list prices until 1,000,000 has been held for a day.`
           : `${held}: list prices. 1,000,000 $SIRO held for 24 hours gets 25% off.`;
