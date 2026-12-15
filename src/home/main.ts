@@ -8,6 +8,7 @@ import { mountDev } from "./dev";
 import { mountHero } from "./hero";
 import { mountHolderCheck } from "./holder";
 import { mountCapKnob } from "./knob";
+import { inSeason } from "../season/season";
 import "./home.css";
 
 mountShell("home");
@@ -32,3 +33,4 @@ mountCapKnob();
 mountHolderCheck();
 mountSpecimen();
 mountActivity();
+if (inSeason()) void import("../season/season-home").then((m) => m.winterHome());

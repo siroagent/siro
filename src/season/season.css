@@ -1,0 +1,298 @@
+/* Winter season. Red belongs to the cane, the ornaments and the ribbon; everything else keeps the Instrument look. */
+:root[data-season="xmas"] {
+  --cane: #c3202d;
+  --cane-deep: #8f1420;
+  --pine: #1c6b47;
+  --brass: #c79a3e;
+}
+
+/* The S as a candy cane. The stroke keeps the white stripes readable on aluminium. */
+[data-season="xmas"] .brand__mark {
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.9));
+}
+[data-season="xmas"] .brand__mark path,
+[data-season="xmas"] .gauge__rails {
+  fill: url(#cane);
+  stroke: var(--cane-deep);
+  stroke-width: 9;
+  stroke-linejoin: round;
+}
+[data-season="xmas"] .brand__mark path {
+  stroke-width: 22;
+}
+[data-season="xmas"] .gauge__rails {
+  filter: drop-shadow(0 10px 10px rgba(80, 12, 20, 0.28));
+}
+[data-season="xmas"] .gauge__ball {
+  width: 13%;
+  min-width: 20px;
+}
+[data-season="xmas"] .ball {
+  background:
+    radial-gradient(circle at 32% 28%, #fff 0 10%, transparent 24%),
+    radial-gradient(circle at 60% 70%, #8f1420 0, #c3202d 60%, #e2525c 100%);
+}
+
+/* Snow: one canvas behind the text of the price display, one along the top edge of each raised plate. */
+.snow-in {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+}
+[data-season="xmas"] .qd {
+  position: relative;
+  isolation: isolate;
+}
+.snow-cap {
+  position: absolute;
+  left: 0;
+  top: -30px;
+  z-index: 2;
+  width: 100%;
+  height: 48px;
+  pointer-events: none;
+}
+[data-season="xmas"] .qf,
+[data-season="xmas"] .doors__plate {
+  position: relative;
+}
+
+/* The string of lights: one bulb per paid call, newest on the left. */
+.lights {
+  position: relative;
+  height: 46px;
+  margin-bottom: -46px;
+  pointer-events: none;
+}
+.lights svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.lights__wire {
+  fill: none;
+  stroke: #2f4a3c;
+  stroke-width: 1.6;
+}
+.bulb {
+  pointer-events: auto;
+  cursor: help;
+}
+.bulb__glow {
+  opacity: 0.34;
+}
+.bulb:hover .bulb__glow {
+  opacity: 0.8;
+}
+.bulb.is-new .bulb__glow {
+  animation: bulb 3.2s ease-in-out infinite;
+}
+@keyframes bulb {
+  50% {
+    opacity: 0.9;
+  }
+}
+.lights__tip {
+  position: absolute;
+  top: 42px;
+  z-index: 5;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  background: var(--display);
+  color: var(--on-display);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+[data-season="xmas"] .hero {
+  padding-top: 76px;
+}
+
+/* Ten doors. */
+.doors__head {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--gutter);
+  align-items: end;
+  margin-bottom: 44px;
+}
+.doors__head h2 {
+  grid-column: span 6;
+}
+.doors__head .lede {
+  grid-column: 8 / -1;
+}
+.doors__plate {
+  padding: 14px;
+}
+.doors__row {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.door {
+  position: relative;
+  height: 188px;
+  border-radius: var(--radius);
+  background: var(--display);
+  box-shadow: var(--l-1);
+  perspective: 700px;
+}
+.door__leaf {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--face);
+  box-shadow: var(--key);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transform-origin: 0 50%;
+  transition: transform 0.7s cubic-bezier(0.3, 0.7, 0.2, 1);
+  backface-visibility: hidden;
+}
+.door__leaf b {
+  font-size: 34px;
+  line-height: 1;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+/* The knob is the Siro ball. */
+.door__leaf .ball {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+}
+.door.is-locked .door__leaf {
+  cursor: not-allowed;
+  color: var(--label);
+}
+.door.is-today .door__leaf {
+  background:
+    linear-gradient(90deg, transparent calc(68% - 8px), var(--cane) 0 calc(68% + 8px), transparent 0),
+    linear-gradient(180deg, transparent 52px, var(--cane) 52px 70px, transparent 70px),
+    var(--face);
+}
+.door.is-today .door__leaf .ball {
+  display: none;
+}
+.door.is-today .door__leaf b {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+}
+.door__bow {
+  position: absolute;
+  left: 68%;
+  top: 61px;
+  width: 64px;
+  transform: translate(-50%, -54%);
+  filter: drop-shadow(0 2px 2px rgba(60, 8, 14, 0.35));
+}
+.door.is-open .door__leaf {
+  transform: rotateY(-104deg);
+  pointer-events: none;
+}
+.door__in {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  color: var(--on-display);
+  text-decoration: none;
+  visibility: hidden;
+}
+.door.is-open .door__in {
+  visibility: visible;
+}
+.door__in small {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--on-display-2);
+}
+.door__in b {
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 19px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.door__in span {
+  margin-top: auto;
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.door__in s {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--on-display-2);
+}
+.door.is-past .door__in span,
+.door.is-past .door__in b {
+  color: var(--on-display-2);
+}
+.doors__say {
+  min-height: 28px;
+  margin: 14px 4px 2px;
+  font-size: 15px;
+  color: var(--label);
+}
+@media (max-width: 1099px) {
+  .doors__row {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .doors__head h2,
+  .doors__head .lede {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 759px) {
+  .doors__head .lede {
+    margin-top: 14px;
+  }
+  .doors__row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .door {
+    height: 132px;
+  }
+  .door.is-today .door__leaf {
+    background:
+      linear-gradient(90deg, transparent calc(68% - 8px), var(--cane) 0 calc(68% + 8px), transparent 0),
+      linear-gradient(180deg, transparent 44px, var(--cane) 44px 60px, transparent 60px),
+      var(--face);
+  }
+  .door__bow {
+    top: 52px;
+  }
+  [data-season="xmas"] .hero {
+    padding-top: 64px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .door__leaf {
+    transition: none;
+  }
+  .bulb.is-new .bulb__glow {
+    animation: none;
+  }
+}

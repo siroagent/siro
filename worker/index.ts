@@ -15,6 +15,7 @@ import { marketHealth } from "./onchain";
 import { TOKENS } from "../shared/swap";
 import { mcp, serverCard } from "./mcp";
 import { openapi } from "./openapi";
+import { doorList, openDoor } from "./doors";
 import { llmsTxt } from "./llms";
 import { v1 } from "./v1";
 import { sell } from "./sell";
@@ -48,6 +49,9 @@ api.get("/health", async (c) => {
 
 const LEDGER_MAX = 500;
 
+
+/** Winter doors: the open tool, the past ones, and how many calls are left today. */
+api.get("/doors", async (c) => c.json(await doorList(c.env)));
 
 /** Live numbers for the landing page. Nothing here is estimated. */
 api.get("/stats", async (c) => {
@@ -232,10 +236,10 @@ app.get("/.well-known/glama.json", (c) => {
 });
 
 // OpenAPI contract for directories such as x402scan, generated from the catalog that prices the quotes.
-app.get("/openapi.json", (c) => {
+app.get("/openapi.json", async (c) => {
   c.header("Access-Control-Allow-Origin", "*");
   c.header("Cache-Control", "public, max-age=600");
-  return c.json(openapi(c.env, "1.0.0"));
+  return c.json(openapi(c.env, "1.0.0", await openDoor(c.env)));
 });
 
 // The first file a cold agent reads: every live tool with its price, how a call is paid, and what a failure costs.
