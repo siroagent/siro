@@ -36,6 +36,8 @@ const allowed = (net: Net, a: unknown): Address => {
 };
 /** Highest slippage a caller may ask for (5%). */
 export const MAX_SLIPPAGE_BPS = 500;
+/** Gas limit of a swap, as a percentage of the estimate. */
+export const GAS_LIMIT_PCT = 125n;
 const HEADERS = { "x-client-id": "siro", accept: "application/json" };
 
 export class SwapError extends Error {
@@ -177,8 +179,13 @@ export async function executeSwap(o: { quote: SwapQuote; wallet: WalletClient; c
   if (!res?.ok || !j?.data?.data) throw new SwapError("build_failed", j?.message ? `Route build failed: ${j.message}` : "Could not build the swap. Get a fresh quote.");
   const built = checkBuild({ quote, build: j.data, from, amountIn, native, slippageBps });
 
+  // Pools can move between the estimate and the block, and a route may then need a little more gas than estimated.
+  // Unused gas is not charged. Without an estimate here, the wallet makes its own.
+  const estimate = await o.client.estimateGas({ account: from, to: built.to, data: built.data, value: built.value }).catch(() => null);
+  const gas = estimate ? (estimate * GAS_LIMIT_PCT) / 100n : undefined;
+
   o.step?.("swapping");
-  const tx = await o.wallet.sendTransaction({ to: built.to, data: built.data, value: built.value, account, chain: o.wallet.chain });
+  const tx = await o.wallet.sendTransaction({ to: built.to, data: built.data, value: built.value, gas, account, chain: o.wallet.chain });
   const receipt = await o.client.waitForTransactionReceipt({ hash: tx });
   if (receipt.status !== "success") throw new SwapError("swap_reverted", "The swap reverted on-chain (price moved past your slippage). Nothing was swapped; gas was spent.");
   return { approveTx, tx, amountOutMin: formatUnits(BigInt(j.data.amountOut ?? "0"), quote.tokenOut.decimals ?? 18) };
