@@ -1,5 +1,6 @@
 // /tools/:id: one tool as a spec sheet. The price with a live 402 quote, the input table, what comes
 // back, code to call it, and the Run deck that pays from Budget or a browser wallet.
+import { doorForTool } from "../season/season";
 import { CATEGORIES, PAY_KEYS, PAY_NETWORKS, RESOURCES, formatPrice, toUnits, isPayKey, logoOf, payNetworkOf, type Field, type PayNetworkKey, type Resource } from "../../shared/catalog";
 import { PayError, agentAccount, agentAddresses, callFree, callResource, forgetResult, connect, connectedWallet, holderInfo, payingAddress, dataNetwork, injectedWallets, liveNetworks, liveNetworkText, liveSelect, netOptions, network, setNetwork, spentToday, type Receipt } from "../lib/pay";
 import { pickWallet } from "../lib/walletpick";
@@ -147,7 +148,7 @@ function view(r: Resource) {
 
     <form class="face tl-deck" id="deck" aria-labelledby="deck-h">
       <div class="display tl-deck__display">
-        <div class="display__bar"><b id="deck-h">Run</b><span>${price} a call</span></div>
+        <div class="display__bar"><b id="deck-h">Run</b><span id="run-price">${price} a call</span></div>
         <div class="tl-deck__body">
           <fieldset class="tl-deck__inputs" id="deck-inputs"><legend class="sr">Input</legend>${r.fields.map(deckField).join("")}</fieldset>
           <div class="tl-deck__pay">
@@ -241,7 +242,7 @@ function wireQuote(r: Resource) {
     facts.hidden = false;
     nets.hidden = true;
     const same = Math.abs(q.usd - listed) < 1e-9;
-    note.textContent = `${same ? "Matches the price list. Nothing was charged." : `The price list says ${formatPrice(r.price)}. The Run deck pays only the listed price, so it would stop before signing.`}${q.inputError ? ` The example input was refused: ${sentence(q.inputError)}` : ""}`;
+    note.textContent = `${same ? "Matches the price list. Nothing was charged." : `${q.usd < listed ? `Lower than the ${formatPrice(r.price)} on the price list: today's door price. Nothing was charged.` : `The price list says ${formatPrice(r.price)}. The Run deck pays only the listed price, so it would stop before signing.`}`}${q.inputError ? ` The example input was refused: ${sentence(q.inputError)}` : ""}`;
   };
 
   go.addEventListener("click", async () => {
@@ -316,6 +317,7 @@ function wireDeck(r: Resource) {
   const receipt = el("receipt");
   let price = Number(r.price);
   let p = formatPrice(r.price);
+  let door = false;
   // The router is priced at the model it picks for the tier, maker and ceiling in the deck. The server makes the
   // same pick; if a model is switched off there, its quote is higher and the confirm step refuses to sign it.
   const router = r.id === "llm-auto";
@@ -580,7 +582,7 @@ function wireDeck(r: Resource) {
             quoted = usd;
             return false;
           }
-          const amt = usd < price - 1e-9 ? `${exactUsd(BigInt(Math.round(usd * 1e6)))} (holder price)` : p;
+          const amt = usd < price - 1e-9 ? `${exactUsd(BigInt(Math.round(usd * 1e6)))} (${door ? "door" : "holder"} price)` : p;
           say(
             st.payer === "agent"
               ? `Signing ${amt} from Budget, then running ${r.name}. It settles only when the result comes back.`
@@ -611,6 +613,8 @@ function wireDeck(r: Resource) {
   const tierText = `1M $SIRO gets ${TIERS[1].discountPct}% off every tool, 10M gets ${TIERS[0].discountPct}%`;
   let holderFor = "";
   const paintHolder = () => {
+    // The door price is lower than any holder price, and its line takes this place.
+    if (door) return;
     const addr = selected() === "solana" ? null : payingAddress({ kind: st.payer });
     if (!addr) {
       holderLine.hidden = false;
@@ -620,7 +624,7 @@ function wireDeck(r: Resource) {
     if (addr === holderFor) return;
     holderFor = addr;
     void holderInfo(addr).then((h) => {
-      if (holderFor !== addr || !h) return;
+      if (door || holderFor !== addr || !h) return;
       holderLine.hidden = false;
       const held = `${Math.floor(h.siro).toLocaleString("en-US")} $SIRO`;
       const granted = h.grant?.[kind] ?? 0;
@@ -673,6 +677,18 @@ function wireDeck(r: Resource) {
   addEventListener("eip6963:announceProvider", () => setTimeout(paint));
   addEventListener("storage", () => paint());
   liveNetworks().then(() => paint());
+  void doorForTool(r.id).then((d) => {
+    if (!d) return;
+    door = true;
+    price = d.priceUsd;
+    p = formatPrice(String(d.priceUsd));
+    el("quote-src").textContent = "today's door";
+    el("quote-price").innerHTML = `${p}<small>USD</small>`;
+    el("run-price").textContent = `${p} a call`;
+    paint();
+    holderLine.hidden = false;
+    holderLine.innerHTML = `Today's door: <b>${p}</b> a call instead of ${formatPrice(r.price)}, until 00:00 UTC. ${d.left} of ${d.of} calls left.`;
+  });
   readLiveOne(r.id).then((live) => {
     st.live = live;
     paint();

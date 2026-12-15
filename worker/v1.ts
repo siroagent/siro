@@ -5,6 +5,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { CATEGORIES, RESOURCES, ROUTER, byId, toUnits } from "../shared/catalog";
 import { bazaarExtension } from "./bazaar";
+import { DOOR_UNITS, doorFor, doorInfo, giveBackDoor, openDoor, takeDoor } from "./doors";
 import { Fail } from "./fail";
 import { failed } from "./failures";
 import { premiumReady, SLOW_PAYMENT_SECONDS } from "./premium";
@@ -80,13 +81,16 @@ v1.get("/resources", async (c) => {
   // The router is listed last in data, so an agent searching the catalog finds it. It is not a tool of its own but
   // picks one of the language models above, so count stays the number of tools; routers keeps the older shape.
   const router = { ...d(ROUTER), priceFrom: true, router: true };
-  return c.json({ data: [...RESOURCES.map(d), router], count: RESOURCES.length, routers: [router] });
+  const open = await openDoor(c.env);
+  const data = RESOURCES.map((r) => (open?.resource === r.id ? { ...d(r), ...doorInfo(open, toUnits(r.price)) } : d(r)));
+  return c.json({ data: [...data, router], count: RESOURCES.length, routers: [router] });
 });
 
 v1.get("/resources/:id", async (c) => {
   const r = byId(c.req.param("id"));
   if (!r) return c.json({ error: { code: "not_found", message: "No such resource" } }, 404);
-  return c.json(describe(c.env, new URL(c.req.url).origin, await liveNetworks(c.env))(r));
+  const door = await doorFor(c.env, r.id);
+  return c.json({ ...describe(c.env, new URL(c.req.url).origin, await liveNetworks(c.env))(r), ...(door ? doorInfo(door, toUnits(r.price)) : {}) });
 });
 
 /** Settled payments for one payer. These are public on-chain transfers anyway. */
@@ -221,7 +225,9 @@ v1.post("/:id", async (c) => {
 
   // A wallet holding $SIRO gets its tier's discount. The quote is made for the address in x-siro-holder, and the
   // payment must then come from that same address, so the discount follows the coins on Robinhood Chain.
-  const holder = await holderTier(c.env, c.req.header("x-siro-holder"));
+  // The open door's price is below every holder price, so the two never stack.
+  const door = await doorFor(c.env, r.id);
+  const holder = door ? null : await holderTier(c.env, c.req.header("x-siro-holder"));
   // The router is priced at the model it picks, which the quote names; an input the pick refuses is an input error.
   let picked: ReturnType<typeof pickSummary> | null = null;
   if (r.id === ROUTER.id && input && !inputError) {
@@ -235,7 +241,7 @@ v1.post("/:id", async (c) => {
     }
   }
   const full = picked ? toUnits(String(picked.priceUsd)) : toUnits(r.price);
-  const amount = holder ? discounted(full, holder.tier.discountPct) : full;
+  const amount = door ? DOOR_UNITS : holder ? discounted(full, holder.tier.discountPct) : full;
   // A signed Solana transaction expires in about a minute, so slow renders are offered on EVM chains only.
   // A holder price is offered on EVM chains only, where the payer is the holder address itself.
   const evmOnly = r.slow || !!holder;
@@ -244,7 +250,7 @@ v1.post("/:id", async (c) => {
   const description = `${r.name}: ${r.summary}`;
   const ctx = { resource: resourceInfo(c, description, r), extensions: { bazaar: bazaarExtension(r) } };
   const holderInfo = holder ? { holder: { address: holder.address, siro: Math.floor(holder.siro), tier: holder.tier.name, discountPct: holder.tier.discountPct, fullPriceUsd: Number(full) / 1e6, priceUsd: Number(amount) / 1e6 } } : {};
-  if (payment === null) return paymentRequired(c, reqs, description, r, { extensions: ctx.extensions, ...holderInfo, ...(picked ? { picked } : {}), ...(inputError ? { inputError: { code: inputError.code, message: inputError.message } } : {}) });
+  if (payment === null) return paymentRequired(c, reqs, description, r, { extensions: ctx.extensions, ...holderInfo, ...(door ? doorInfo(door, full) : {}), ...(picked ? { picked } : {}), ...(inputError ? { inputError: { code: inputError.code, message: inputError.message } } : {}) });
   if (payment === "bad") return paymentError(c, "invalid_payment", "PAYMENT-SIGNATURE could not be read");
   const req = pickRequirements(payment, reqs);
   if (typeof req === "string") return paymentError(c, "invalid_payment", req);
@@ -271,6 +277,11 @@ v1.post("/:id", async (c) => {
     }, 502);
   }
 
+  if (door && !(await takeDoor(c.env, door.day))) {
+    await releaseNonce(c.env.DB, payment);
+    return paymentError(c, "door_closed", `Today's calls at the door price are used up. ${r.name} is back to its normal price; ask for a new quote. You were not charged.`);
+  }
+
   const started = Date.now();
   const meter = new Meter();
   let result: unknown;
@@ -278,6 +289,7 @@ v1.post("/:id", async (c) => {
     result = await execute(metered(c.env, meter), r, input!);
   } catch (e) {
     await releaseNonce(c.env.DB, payment);
+    if (door) await giveBackDoor(c.env, door.day);
     if (e instanceof Fail) return c.json({ error: { code: e.code, message: e.message }, notCharged: await failed(c.env, { resource: r.id, kind: "error", code: e.code, payment, req, payer: verified.payer }) }, e.status);
     console.error(JSON.stringify({ event: "execute_crashed", resource: r.id, err: String((e as any)?.stack ?? e).slice(0, 500) }));
     return c.json({ error: { code: "resource_failed", message: "Something broke while running this resource. You were not charged." }, notCharged: await failed(c.env, { resource: r.id, kind: "crash", code: "resource_failed", payment, req, payer: verified.payer }) }, 502);
@@ -291,6 +303,7 @@ v1.post("/:id", async (c) => {
   if (!settled.ok) {
     console.error(JSON.stringify({ event: "settle_failed", resource: r.id, code: settled.code, message: settled.message, tx: settled.tx }));
     if (!pending) {
+      if (door) await giveBackDoor(c.env, door.day);
       if (settled.code !== "settle_failed") return paymentError(c, settled.code, `Payment did not settle: ${settled.message}`);
       // The transfer did not go through: nothing moved, the nonce is released, and the failure is public.
       await releaseNonce(c.env.DB, payment);
@@ -310,7 +323,7 @@ v1.post("/:id", async (c) => {
   return c.json({
     resource: r.id,
     result,
-    receipt: { network: req.network, asset: chain.symbol, amountUsd: Number(amount) / 1e6, payer, tx, ms, resultSha256: rr.sha, ...(picked ? { model: picked.model } : {}), ...(holder ? { holderDiscountPct: holder.tier.discountPct, fullPriceUsd: Number(full) / 1e6 } : {}), ...(pending ? { status: "pending" } : {}) },
+    receipt: { network: req.network, asset: chain.symbol, amountUsd: Number(amount) / 1e6, payer, tx, ms, resultSha256: rr.sha, ...(picked ? { model: picked.model } : {}), ...(holder ? { holderDiscountPct: holder.tier.discountPct, fullPriceUsd: Number(full) / 1e6 } : {}), ...(door ? { door: door.day, fullPriceUsd: Number(full) / 1e6 } : {}), ...(pending ? { status: "pending" } : {}) },
   });
 });
 
@@ -325,8 +338,8 @@ v1.get("/:id", async (c) => {
     return err(c, 405, "use_post", `Send the paid call as POST /v1/${r.id} with a JSON body. Nothing was charged.`);
   }
   if (!treasury(c.env)) return err(c, 503, "payments_not_configured", "Payments are not switched on yet.");
-  const reqs = r.slow
-    ? evmRequirements(c.env, toUnits(r.price), SLOW_PAYMENT_SECONDS)
-    : await allRequirements(c.env, toUnits(r.price), c.executionCtx);
-  return paymentRequired(c, reqs, `${r.name}: ${r.summary}`, r, { extensions: { bazaar: bazaarExtension(r) } });
+  const door = await doorFor(c.env, r.id);
+  const amount = door ? DOOR_UNITS : toUnits(r.price);
+  const reqs = r.slow ? evmRequirements(c.env, amount, SLOW_PAYMENT_SECONDS) : await allRequirements(c.env, amount, c.executionCtx);
+  return paymentRequired(c, reqs, `${r.name}: ${r.summary}`, r, { extensions: { bazaar: bazaarExtension(r) }, ...(door ? doorInfo(door, toUnits(r.price)) : {}) });
 });

@@ -7,6 +7,8 @@ import { RESOURCES, ROUTER, byId, formatPrice } from "../shared/catalog";
 import { premiumReady } from "./premium";
 import { TOKEN } from "../shared/token";
 import { discover, type Service } from "./discover";
+import { openDoor, type Door } from "./doors";
+import { DOOR_PRICE } from "../shared/season";
 import { Fail } from "./fail";
 import { overLimit } from "./ratelimit";
 import { clientIp, hashIp, originAllowed } from "./request";
@@ -23,11 +25,13 @@ const tools = (env: Env) =>
   (r) => `- ${r.id} (${r.name}, ${formatPrice(r.price)}): ${r.summary} Fields: ${r.fields.map((f) => `${f.name}${f.required ? "*" : ""}${f.options ? `[${f.options.join("|")}]` : ""}`).join(", ")}`,
 ).join("\n");
 
-const system = (env: Env) => `You are the Siro agent: an assistant that gets things done by buying pay-per-call resources over x402. The user's wallet pays; you only propose.
+const system = (env: Env, door: Door | null) => `You are the Siro agent: an assistant that gets things done by buying pay-per-call resources over x402. The user's wallet pays; you only propose.
 
 Resources you can call (price per call; * = required field):
 ${tools(env)}
-
+${door ? `
+Today only (until 00:00 UTC): ${byId(door.resource)?.name} (${door.resource}) costs $${DOOR_PRICE} a call, with ${door.left} calls left at that price. It is today's winter door on siroagent.com. Mention it only when the user asks about the doors, today's deal, or that tool.
+` : ""}
 Facts you can rely on:
 - x402 is an open payment standard for the web (started by Coinbase) built on HTTP status 402 Payment Required: a server quotes a price, the client signs a stablecoin transfer, sends it back in a header, and gets the result. No accounts or API keys.
 - Siro is commerce for AI agents: Ask (this chat), Budget (the agent wallet with per-payment and daily caps, in the browser or the CLI) and Tools (the catalog above). Payments settle in USDG on Robinhood Chain, or USDC on Base, Solana, Arbitrum or Polygon. Video renders and the longer music tracks take minutes, so they are paid on the EVM chains only. Failed calls are never charged.
@@ -116,8 +120,9 @@ agent.post("/", async (c) => {
     throw e;
   }
 
+  const door = await openDoor(c.env);
   const messages = [
-    { role: "system", content: system(c.env) },
+    { role: "system", content: system(c.env, door) },
     ...turns.map((t) => (t.role === "tool" ? { role: "user", content: `[Tool result]\n${t.content}` } : t)),
   ];
   let text: string;
@@ -175,7 +180,7 @@ agent.post("/", async (c) => {
         const input = prepare(r, call.input);
         // The router is priced at the model it picks; the proposal shows that model and its price.
         const pick = r.id === ROUTER.id ? routerPick(c.env, input) : null;
-        proposal = { kind: "resource", resource: r.id, name: pick ? `${r.name}: ${pick.resource.name}` : r.name, price: pick ? pick.resource.price : r.price, category: r.category, input };
+        proposal = { kind: "resource", resource: r.id, name: pick ? `${r.name}: ${pick.resource.name}` : r.name, price: pick ? pick.resource.price : door?.resource === r.id ? DOOR_PRICE : r.price, category: r.category, input };
       } catch (e) {
         if (!(e instanceof Fail)) throw e;
         // The agent filled a field badly; say so instead of proposing a call that will fail.

@@ -152,7 +152,7 @@ async function callTool(env: Env, name: string, args: Args, meta: Args | undefin
       if (res.status === 402) {
         // No payment yet, or the payment was refused: hand back the requirements to sign.
         const required = body.accepts?.length ? body : { ...body, hint: "Sign a new payment for the requirements returned without _meta." };
-        return { isError: true, content: text({ payment_required: true, price: formatPrice(r.price), ...required }), structuredContent: required, _meta: { "x402/error": required } };
+        return { isError: true, content: text({ payment_required: true, price: formatPrice(String(body.door?.priceUsd ?? r.price)), ...required }), structuredContent: required, _meta: { "x402/error": required } };
       }
       // A failure after the payment was signed carries notCharged: what the payer can check on-chain.
       if (!res.ok && body?.notCharged) return { isError: true, content: text(body), structuredContent: body };

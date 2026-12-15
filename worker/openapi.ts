@@ -2,6 +2,7 @@
 // directories read. Built from the same catalog as the 402 quotes, so a price here is the price quoted.
 import { RESOURCES, ROUTER, toUnits, type Resource } from "../shared/catalog";
 import { fieldSchema, exampleBody } from "./bazaar";
+import { DOOR_UNITS, type Door } from "./doors";
 import { premiumReady } from "./premium";
 
 const SITE = "https://siroagent.com";
@@ -15,7 +16,8 @@ const GUIDANCE =
 
 const usd = (units: bigint) => (Number(units) / 1e6).toFixed(6);
 
-function price(r: Resource) {
+function price(r: Resource, door: Door | null) {
+  if (door?.resource === r.id) return { mode: "fixed", currency: "USD", amount: usd(DOOR_UNITS) };
   if (r.id !== ROUTER.id) return { mode: "fixed", currency: "USD", amount: usd(toUnits(r.price)) };
   // The router quotes the model it picks, so its price runs from the cheapest language model to the dearest.
   const llm = RESOURCES.filter((x) => x.category === "llm").map((x) => toUnits(x.price));
@@ -24,7 +26,7 @@ function price(r: Resource) {
   return { mode: "dynamic", currency: "USD", min: usd(min), max: usd(max) };
 }
 
-function operation(r: Resource) {
+function operation(r: Resource, door: Door | null) {
   const body = {
     type: "object",
     properties: Object.fromEntries(r.fields.map((f) => [f.name, fieldSchema(f)])),
@@ -36,7 +38,7 @@ function operation(r: Resource) {
       operationId: r.id.replace(/[^a-zA-Z0-9]+(.)?/g, (_, ch: string | undefined) => (ch ?? "").toUpperCase()),
       summary: `${r.name} - ${r.summary}`.slice(0, 300),
       tags: [r.category],
-      "x-payment-info": { price: price(r), protocols: [{ x402: {} }] },
+      "x-payment-info": { price: price(r, door), protocols: [{ x402: {} }] },
       requestBody: { required: true, content: { "application/json": { schema: body, example: exampleBody(r) } } },
       responses: {
         "200": {
@@ -72,7 +74,7 @@ function operation(r: Resource) {
   };
 }
 
-export function openapi(env: Env, version: string) {
+export function openapi(env: Env, version: string, door: Door | null = null) {
   const live = [...RESOURCES.filter((r) => premiumReady(env, r)), ROUTER];
   return {
     openapi: "3.1.0",
@@ -85,6 +87,6 @@ export function openapi(env: Env, version: string) {
     },
     servers: [{ url: SITE }],
     externalDocs: { url: `${SITE}/docs` },
-    paths: Object.fromEntries(live.map((r) => [`/v1/${r.id}`, operation(r)])),
+    paths: Object.fromEntries(live.map((r) => [`/v1/${r.id}`, operation(r, door)])),
   };
 }
