@@ -10,14 +10,14 @@
 [data-season="xmas"] .brand__mark {
   filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.9));
 }
-[data-season="xmas"] .brand__mark path,
+[data-season="xmas"] :is(.brand__mark, .empty__s, .lost__s) > svg:first-child path,
 [data-season="xmas"] .gauge__rails {
   fill: url(#cane);
   stroke: var(--cane-deep);
   stroke-width: 9;
   stroke-linejoin: round;
 }
-[data-season="xmas"] .brand__mark path {
+[data-season="xmas"] .brand__mark > svg:first-child path {
   stroke-width: 22;
 }
 [data-season="xmas"] .gauge__rails {
@@ -31,6 +31,100 @@
   background:
     radial-gradient(circle at 32% 28%, #fff 0 10%, transparent 24%),
     radial-gradient(circle at 60% 70%, #8f1420 0, #c3202d 60%, #e2525c 100%);
+}
+
+/* The header logo: a hat on the o, frozen snow on the other letters and on the S. Slightly larger so the ice reads. */
+[data-season="xmas"] :is(.brand, .abar__home) {
+  gap: 11px;
+  padding-right: 10px;
+}
+[data-season="xmas"] .brand__mark,
+[data-season="xmas"] .lost__s {
+  position: relative;
+}
+[data-season="xmas"] :is(.brand, .abar__home) .brand__mark {
+  width: 24px;
+  height: 32px;
+}
+[data-season="xmas"] .brand__word {
+  font-size: 30px;
+  line-height: 1;
+}
+[data-season="xmas"] .abar__home {
+  width: auto;
+  margin-left: 0;
+  text-decoration: none;
+  color: var(--ink);
+}
+[data-season="xmas"] .abar__home .brand__word {
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+[data-season="xmas"] .abar__home .brand__mark {
+  width: 20px;
+  height: 27px;
+}
+.brand__l {
+  position: relative;
+}
+.frost {
+  position: absolute;
+  max-width: none;
+  overflow: visible;
+  pointer-events: none;
+}
+svg:first-child + .frost {
+  inset: 0;
+}
+.brand__l .frost {
+  left: 50%;
+  bottom: 0.37em;
+  width: 1em;
+  height: 1em;
+  margin-left: -0.5em;
+}
+.ice {
+  fill: url(#ice);
+  stroke: #5b9bd0;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.ice__cut {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.6;
+  opacity: 0.85;
+}
+/* The white crust on top of each block. */
+.rime {
+  fill: #fff;
+  stroke: #9cc6e8;
+  stroke-width: 1.6;
+}
+:is(.brand__mark, .empty__s, .lost__s) .ice {
+  stroke-width: 20;
+}
+:is(.brand__mark, .empty__s, .lost__s) :is(.ice__cut, .rime) {
+  stroke-width: 15;
+}
+.felt {
+  fill: url(#felt);
+  stroke: var(--cane-deep);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+.felt__fold {
+  fill: none;
+  stroke: var(--cane-deep);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+.fur {
+  fill: #fff;
+  stroke: #7fa9cc;
+  stroke-width: 2.4;
 }
 
 /* Snow: one canvas behind the text of the price display, one along the top edge of each raised plate. */
@@ -61,12 +155,87 @@
   position: relative;
 }
 
-/* The string of lights: one bulb per paid call, newest on the left. */
-.lights {
+/* Plates and menus that were never a positioning parent, or that clipped, let the snow sit on their edge. */
+[data-season="xmas"] :is(.plate, .lost__art) {
   position: relative;
-  height: 46px;
-  margin-bottom: -46px;
+}
+[data-season="xmas"] :is(.search, .menu-sheet, .bd-sheet) {
+  overflow: visible;
+}
+/* A tall display keeps its snow to the first screen of it. */
+[data-season="xmas"] .display:has(> .snow-in) {
+  isolation: isolate;
+}
+[data-season="xmas"] .display > .snow-in {
+  max-height: 620px;
+}
+/* Menus open under a strip of candy cane. */
+[data-season="xmas"] :is(.more__menu, .search, .menu-sheet)::before {
+  content: "";
+  flex: none;
+  display: block;
+  height: 8px;
+  background: repeating-linear-gradient(125deg, var(--cane) 0 12px, #fffdfb 12px 20px);
+}
+[data-season="xmas"] .more__menu::before {
+  margin: -6px -6px 6px;
+  border-radius: 6px 6px 0 0;
+}
+[data-season="xmas"] :is(.search, .menu-sheet)::before {
+  border-radius: 8px 8px 0 0;
+}
+/* The double rule between sections is the cane laid flat. */
+[data-season="xmas"] .rails {
+  height: 7px;
+  border: 0;
+  border-radius: 4px;
+  background: repeating-linear-gradient(125deg, var(--cane) 0 12px, #fffdfb 12px 22px);
+  box-shadow: 0 0 0 1px rgba(143, 20, 32, 0.45);
+}
+/* A crust of snow on the keys of the header. */
+[data-season="xmas"] :is(.rail, .abar) :is(.key, .icon-key, .search-well) {
+  position: relative;
+}
+[data-season="xmas"] :is(.rail, .abar) :is(.key, .icon-key, .search-well)::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: -5px;
+  height: 11px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 11' preserveAspectRatio='none'%3E%3Cpath d='M1 6C2 2 9 3 14 3 22 0 32 1 40 2 50 0 60 3 68 2 78 0 90 1 95 3 99 3 100 6 98 7 94 8 92 6 88 6 85 6 84 10 81 10 78 10 78 6 74 6 62 6 60 8 55 8 49 8 48 6 42 6 36 6 35 9 31 9 27 9 27 6 22 6 14 6 12 8 8 8 4 8 1 8 1 6Z' fill='white' stroke='%2388b8de' stroke-width='1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
   pointer-events: none;
+}
+
+/* The string of lights: one bulb per paid call, newest on the left. It hangs from the token strip. */
+[data-season="xmas"] .tok {
+  position: relative;
+  z-index: 3;
+}
+.lights {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 46px;
+  pointer-events: none;
+}
+.ask > .lights {
+  position: relative;
+  top: 0;
+  z-index: 2;
+  grid-row: 4;
+  grid-column: 1;
+  align-self: start;
+}
+[data-season="xmas"] .ask > * {
+  grid-column: 1;
+}
+[data-season="xmas"] .ask > .ask__main {
+  padding-top: 38px;
+}
+[data-season="xmas"]:not([data-page="home"], [data-page="ask"]) main {
+  margin-top: 30px;
 }
 .lights svg {
   position: absolute;
@@ -286,6 +455,16 @@
   }
   [data-season="xmas"] .hero {
     padding-top: 64px;
+  }
+  /* Phone keys almost fill the bar, so their snow sits lower. */
+  [data-season="xmas"] :is(.rail, .abar) :is(.key, .icon-key, .search-well)::before {
+    top: -3px;
+  }
+}
+/* On the narrowest phones Ask's bar has room for the S only. */
+@media (max-width: 369px) {
+  [data-season="xmas"] .abar__home .brand__word {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
