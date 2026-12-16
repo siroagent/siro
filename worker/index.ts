@@ -198,7 +198,6 @@ api.get("/tokens", async (c) => {
   c.header("Access-Control-Allow-Origin", "*");
   return c.json({ network: net, tokens: [...TOKENS[net], ...stocks.map((s) => ({ symbol: s.symbol, name: s.name, address: s.address, decimals: null, kind: "stock" }))] });
 });
-api.notFound((c) => c.json({ error: "not_found" }, 404));
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -338,6 +337,10 @@ app.get("/media/*", async (c) => {
   }
   return new Response(obj.body, { headers: h });
 });
+
+// A sub-app's notFound is not used once it is mounted, and the API middleware cannot set headers on a
+// static-asset response, so unknown API paths are answered before the static files below.
+app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 
 // Everything else is a static file (the worker now runs first on every path, for the redirect above).
 app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));
