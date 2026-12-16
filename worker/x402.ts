@@ -6,9 +6,8 @@
 import type { Context } from "hono";
 import { getAddress, isAddress } from "viem";
 import { PAY_NETWORKS, type Category, type PayNetworkKey, type Resource } from "../shared/catalog";
-import { ataOf } from "../shared/solana";
 import { cdpEnabled, cdpFetch } from "./cdp";
-import { solanaCall } from "./solana";
+import { dropFeePayer, solanaQuote } from "./solana-quote";
 
 export type Chain = {
   network: string;
@@ -94,26 +93,6 @@ export function offeredChains(env: Env): Chain[] {
   return CHAINS.filter((c) => (c.via !== "cdp" || cdpEnabled(env)) && (c.vm === "evm" ? !!treasury(env) : !!solanaTreasury(env)));
 }
 
-// The Solana fee payer is the facilitator's own account; clients put it in the transaction they sign.
-// CDP rotates a pool of them (each /supported answer can name another), and one that has left the
-// pool fails verify with "fee_payer_mismatch". So it is cached for a minute only, and dropped as
-// soon as the facilitator rejects it.
-let feePayer: { at: number; value: string | null } | null = null;
-async function solanaFeePayer(env: Env): Promise<string | null> {
-  if (feePayer && Date.now() - feePayer.at < (feePayer.value ? 60_000 : 30_000)) return feePayer.value;
-  let value: string | null = feePayer?.value ?? null;
-  try {
-    const res = await cdpFetch(env, "supported");
-    const j = (await res.json().catch(() => null)) as any;
-    const k = j?.kinds?.find((k: any) => k.network === PAY_NETWORKS.solana.caip && k.scheme === "exact" && Number(k.x402Version ?? 2) === 2);
-    if (res.ok) value = typeof k?.extra?.feePayer === "string" ? k.extra.feePayer : null;
-  } catch {
-    /* keep the last known value */
-  }
-  feePayer = { at: Date.now(), value };
-  return value;
-}
-
 export function requirements(env: Env, amount: bigint, c: Chain, svmFeePayer?: string, timeout = MAX_TIMEOUT_SECONDS): Requirements {
   return {
     scheme: "exact",
@@ -126,22 +105,8 @@ export function requirements(env: Env, amount: bigint, c: Chain, svmFeePayer?: s
   };
 }
 
-// A USDC transfer to a wallet that has never held USDC fails on-chain (no token account), so
-// Solana is offered only once the treasury's account exists. Checked hourly, every 5 minutes
-// while it is missing.
-let treasuryAccount: { at: number; owner: string; ok: boolean } | null = null;
-async function solanaTreasuryReady(env: Env): Promise<boolean> {
-  const owner = solanaTreasury(env)!;
-  const t = treasuryAccount;
-  if (t && t.owner === owner && Date.now() - t.at < (t.ok ? 3600_000 : 300_000)) return t.ok;
-  const r = await solanaCall(env, "getAccountInfo", [ataOf(owner), { commitment: "confirmed", encoding: "base64" }]);
-  const ok = r.error ? (t?.owner === owner && t.ok) : !!r.result?.value;
-  treasuryAccount = { at: Date.now(), owner, ok };
-  return ok;
-}
-
 /** How long an unpaid quote waits for Solana. Coinbase's indexer gives a quote 4 seconds in total, and the
- *  other networks need no lookup, so a slow Solana RPC leaves Solana out of that one quote instead. */
+ *  other networks need no lookup, so a slow lookup leaves Solana out of that one quote instead. */
 export const SOLANA_QUOTE_WAIT_MS = 1500;
 
 /** One quote per EVM network. No lookups, so it never waits.
@@ -156,7 +121,7 @@ export async function allRequirements(env: Env, amount: bigint, quick?: Pick<Exe
   const evm = evmRequirements(env, amount);
   const svm = offeredChains(env).filter((c) => c.vm === "svm");
   if (!svm.length) return evm;
-  const lookup = Promise.all([solanaTreasuryReady(env), solanaFeePayer(env)]).then(([ready, fp]) => (ready ? fp : null));
+  const lookup = solanaQuote(env, solanaTreasury(env)!);
   if (quick) quick.waitUntil(lookup.catch(() => null));
   const fp = await (quick ? Promise.race([lookup, new Promise<null>((ok) => setTimeout(() => ok(null), SOLANA_QUOTE_WAIT_MS))]) : lookup);
   return fp ? [...evm, ...svm.map((c) => requirements(env, amount, c, fp))] : evm;
@@ -326,7 +291,7 @@ export async function verifyPayment(env: Env, p: PaymentPayload, req: Requiremen
   try {
     const { json } = await facilitator(env, "verify", p, req, ctx);
     if (json.isValid) return { ok: true, payer: normPayer(String(json.payer ?? claimedPayer(p))) };
-    if (/fee_payer/i.test(`${json.invalidReason ?? ""} ${json.invalidMessage ?? ""}`)) feePayer = null;
+    if (/fee_payer/i.test(`${json.invalidReason ?? ""} ${json.invalidMessage ?? ""}`)) await dropFeePayer(env, (req.extra as { feePayer?: string }).feePayer ?? "");
     return { ok: false, code: "verify_invalid", message: String(json.invalidMessage ?? json.invalidReason ?? "rejected").split("\n")[0].slice(0, 200) };
   } catch (err) {
     return { ok: false, code: "verify_invalid", message: "facilitator unreachable" };
@@ -340,7 +305,7 @@ export async function settlePayment(env: Env, p: PaymentPayload, req: Requiremen
     const { status, json } = await facilitator(env, "settle", p, req, ctx);
     if (json.success && json.transaction) return { ok: true, tx: String(json.transaction), payer: normPayer(String(json.payer ?? claimedPayer(p))) };
     if (json.transaction) return { ok: false, code: "settle_unconfirmed", message: "broadcast but not confirmed", tx: String(json.transaction) };
-    if (/fee_payer/i.test(`${json.errorReason ?? ""} ${json.errorMessage ?? ""}`)) feePayer = null;
+    if (/fee_payer/i.test(`${json.errorReason ?? ""} ${json.errorMessage ?? ""}`)) await dropFeePayer(env, (req.extra as { feePayer?: string }).feePayer ?? "");
     return { ok: false, code: "settle_failed", message: String(json.errorMessage ?? json.errorReason ?? `facilitator ${status}`) };
   } catch {
     return { ok: false, code: "settle_failed", message: "facilitator unreachable" };

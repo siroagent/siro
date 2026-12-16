@@ -9,7 +9,8 @@ import { discovery } from "./discover";
 import { stockList } from "./markets";
 import { cdpEnabled, cdpFetch } from "./cdp";
 import { solanaCall, SOLANA_READS } from "./solana";
-import { allRequirements } from "./x402";
+import { SOLANA_CRON, refreshSolanaQuote } from "./solana-quote";
+import { allRequirements, solanaTreasury } from "./x402";
 import { confirmPending, outsideTeam } from "./proof";
 import { marketHealth } from "./onchain";
 import { doorAt } from "../shared/season";
@@ -356,8 +357,11 @@ app.onError((err, c) => {
 
 export default {
   fetch: app.fetch,
-  // Stock Token Signal track record: weekday watchlist run and hourly grading (worker/signals.ts).
+  // Every minute: the Solana half of a quote (worker/solana-quote.ts). Weekdays and hourly: the Stock
+  // Token Signal track record (worker/signals.ts).
   scheduled(event, env, ctx) {
-    ctx.waitUntil(onCron(env, event.cron).catch((e) => console.error(JSON.stringify({ event: "cron", cron: event.cron, err: String(e) }))));
+    const owner = solanaTreasury(env);
+    const job = event.cron !== SOLANA_CRON ? onCron(env, event.cron) : owner && cdpEnabled(env) ? refreshSolanaQuote(env, owner) : Promise.resolve();
+    ctx.waitUntil(job.catch((e) => console.error(JSON.stringify({ event: "cron", cron: event.cron, err: String(e) }))));
   },
 } satisfies ExportedHandler<Env>;

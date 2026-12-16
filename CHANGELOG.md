@@ -4,6 +4,7 @@ Dates are UTC.
 
 ## 2026-12-16
 
+- Quotes: Solana no longer drops out of some 402 quotes. The lookup it needs took longer than a quote may wait whenever a fresh server instance answered, so about one quote in six left Solana out (9 of 51 measured). The answer is now refreshed every minute and shared by all instances. If Coinbase's facilitator is down for more than three minutes, Solana is still left out, because it could not be paid.
 - CLI 0.1.10: raising a cap now needs the wallet owner. Until now `siro limits` raised caps without a password, and anything that could edit `~/.siro/config.json` could do the same, so an agent with a shell could lift its own caps. Now raising a cap or turning on swaps from MCP asks for the password in a terminal (`SIRO_PASSWORD` is not used there), and caps above the defaults are sealed with the wallet key. Without a valid seal the defaults apply: $0.10 a payment, $1 a day, $25 a swap, swaps from MCP off. If you had raised your caps, set them once more after updating. A program that can read your password can still decrypt the key, so keep the balance small.
 - CLI 0.1.10: emptying `spend.jsonl` no longer resets the daily cap of a wallet that is running, and a negative entry in it no longer lowers the day's spend. Restarting after the file is emptied still starts the count again.
 - Docs and the Sell page now say it plainly: the $SIRO holder discount covers Siro's own tools. Tools listed by sellers charge everyone the list price, and the seller receives all of it. Nothing changed in how payments work.
