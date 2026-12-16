@@ -14,12 +14,29 @@ const slow = (ms: number) => {
   solanaCall.mockImplementation(() => after(ms, { result: { value: {} } }));
   cdpFetch.mockImplementation(() => after(ms, supported));
 };
+/** The one settings row, as D1 would keep it across isolates. */
+const store = { value: null as string | null };
+const DB = {
+  prepare: (sql: string) => ({
+    bind: (...a: string[]) => ({
+      first: async () => (store.value ? { value: store.value } : null),
+      run: async () => {
+        if (sql.startsWith("INSERT")) store.value = a[1];
+        else if (store.value && JSON.parse(store.value).feePayer === a[1]) store.value = null;
+      },
+    }),
+  }),
+};
+const shared = { ...(env as object), DB } as unknown as Env;
 const nets = (reqs: { network: string }[]) => reqs.map((r) => r.network);
 
 describe("quotes do not hang on Solana", () => {
   beforeEach(() => {
     vi.resetModules();
     vi.useFakeTimers();
+    store.value = null;
+    solanaCall.mockReset();
+    cdpFetch.mockReset();
   });
   afterEach(() => vi.useRealTimers());
 
@@ -49,5 +66,55 @@ describe("quotes do not hang on Solana", () => {
     expect(reqs.length).toBe(4);
     expect(reqs.every((r) => r.network.startsWith("eip155:") && r.maxTimeoutSeconds === 300)).toBe(true);
     expect(solanaCall).not.toHaveBeenCalled();
+  });
+
+  it("offers Solana at once on a new isolate after the cron has run", async () => {
+    slow(1);
+    const cron = (await import("../worker/solana-quote")).refreshSolanaQuote(shared, env.SOLANA_TREASURY);
+    await vi.advanceTimersByTimeAsync(5);
+    await cron;
+    vi.resetModules();
+    slow(5000);
+    solanaCall.mockClear();
+    cdpFetch.mockClear();
+    const { allRequirements } = await import("../worker/x402");
+    expect(nets(await allRequirements(shared, 1000n, ctx))).toContain(SOL);
+    expect(solanaCall).not.toHaveBeenCalled();
+    expect(cdpFetch).not.toHaveBeenCalled();
+  });
+
+  it("stops offering Solana when the stored answer is old and the facilitator is down", async () => {
+    slow(0);
+    const q = await import("../worker/solana-quote");
+    const run = q.refreshSolanaQuote(shared, env.SOLANA_TREASURY);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await run).toBe("FEE");
+    cdpFetch.mockRejectedValue(new Error("down"));
+    await vi.advanceTimersByTimeAsync(q.SHARED_MS - 10_000);
+    expect(await q.solanaQuote(shared, env.SOLANA_TREASURY)).toBe("FEE");
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(await q.solanaQuote(shared, env.SOLANA_TREASURY)).toBeNull();
+  });
+
+  it("does not offer Solana when the treasury has no USDC account, and does not store an RPC failure", async () => {
+    cdpFetch.mockResolvedValue(supported);
+    solanaCall.mockResolvedValue({ error: { code: -1, message: "busy" } });
+    const q = await import("../worker/solana-quote");
+    expect(await q.refreshSolanaQuote(shared, env.SOLANA_TREASURY)).toBeNull();
+    expect(store.value).toBeNull();
+    solanaCall.mockResolvedValue({ result: { value: null } });
+    expect(await q.refreshSolanaQuote(shared, env.SOLANA_TREASURY)).toBeNull();
+    expect(JSON.parse(store.value!).readyAt).toBe(0);
+  });
+
+  it("forgets a fee payer the facilitator refused, and only that one", async () => {
+    cdpFetch.mockResolvedValue(supported);
+    solanaCall.mockResolvedValue({ result: { value: {} } });
+    const q = await import("../worker/solana-quote");
+    await q.refreshSolanaQuote(shared, env.SOLANA_TREASURY);
+    await q.dropFeePayer(shared, "OTHER");
+    expect(store.value).not.toBeNull();
+    await q.dropFeePayer(shared, "FEE");
+    expect(store.value).toBeNull();
   });
 });
