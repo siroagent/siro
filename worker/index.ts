@@ -12,6 +12,7 @@ import { solanaCall, SOLANA_READS } from "./solana";
 import { allRequirements } from "./x402";
 import { confirmPending, outsideTeam } from "./proof";
 import { marketHealth } from "./onchain";
+import { doorAt } from "../shared/season";
 import { TOKENS } from "../shared/swap";
 import { mcp, serverCard } from "./mcp";
 import { openapi } from "./openapi";
@@ -341,6 +342,9 @@ app.get("/media/*", async (c) => {
 // A sub-app's notFound is not used once it is mounted, and the API middleware cannot set headers on a
 // static-asset response, so unknown API paths are answered before the static files below.
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
+
+// The link preview image. While a door can be open it is the winter one, which shows the door price.
+app.get("/og.jpg", (c) => c.env.ASSETS.fetch(new URL(doorAt(Date.now()) === null ? "/og.jpg" : "/og-winter.jpg", c.req.url)));
 
 // Everything else is a static file (the worker now runs first on every path, for the redirect above).
 app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));

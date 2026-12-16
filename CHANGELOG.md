@@ -7,6 +7,7 @@ Dates are UTC.
 - Docs and the Sell page now say it plainly: the $SIRO holder discount covers Siro's own tools. Tools listed by sellers charge everyone the list price, and the seller receives all of it. Nothing changed in how payments work.
 - The winter season now covers every page and menu, Ask included: the logo wears a Santa hat and blocks of frozen snow, the lights made of the latest paid calls hang under every header, and snow rests on the keys, plates, menus and Search. It comes and goes by the clock, as before.
 - An `/api/` path that does not exist now answers 404 `not_found`. It used to answer 500.
+- The preview image shown when a Siro link is shared is the winter one while the doors are open, then goes back to the normal one by the clock. The normal image is new too: the old one said 67 tools.
 
 ## 2026-12-15
 
