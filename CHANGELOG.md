@@ -8,6 +8,7 @@ Dates are UTC.
 - The winter season now covers every page and menu, Ask included: the logo wears a Santa hat and blocks of frozen snow, the lights made of the latest paid calls hang under every header, and snow rests on the keys, plates, menus and Search. It comes and goes by the clock, as before.
 - An `/api/` path that does not exist now answers 404 `not_found`. It used to answer 500.
 - The preview image shown when a Siro link is shared is the winter one while the doors are open, then goes back to the normal one by the clock. The normal image is new too: the old one said 67 tools.
+- `/roadmap`: the 1,000,000 $SIRO rewards go out once all 15 new-wallet slots are filled, instead of when the count hits 25 wallets. The 15th slot alone would have left the count at 24. 14 of 15 slots are filled, and the count is about 23 of 25 after tracing the newest payer, `0x1647…36c3`.
 
 ## 2026-12-15
 
