@@ -40,6 +40,8 @@ siro history
 
 Add `--yes` to skip the confirmation prompt (caps still apply), `--network base`, `arbitrum`, `polygon` or `solana` to pay in USDC on that network (swaps run on `robinhood` or `base`). Set `SIRO_PASSWORD` to avoid the password prompt in scripts.
 
+**Raising a cap needs the owner.** `siro limits` asks for the wallet password, typed in a terminal, before it raises a cap or turns on swaps from MCP. It does not take the password from `SIRO_PASSWORD`. Caps above the defaults are sealed with the wallet key, so a program that edits `config.json` gets the default caps back ($0.10 a payment, $1 a day, $25 a swap). Lowering a cap below the defaults needs no password. This does not protect against a program that can read your password, for example from the MCP client's config: with the password it can decrypt the key itself. Keep the balance small.
+
 **$SIRO holders.** `siro holder` shows what the wallet holds on Robinhood Chain. With 1,000,000 $SIRO every Siro tool is quoted 25% lower and Siro's own data tools (gas-now, wallet-balances, token-snapshot, contract-check, new-pools, stock-tokens, prediction-markets) run free 10 times a day; with 10,000,000 it is 50% and 30. `siro call` uses both on its own: a free run while the day's allowance lasts, the holder price otherwise. `--no-free` always pays. Payments stay in USDG or USDC; $SIRO is never spent.
 
 ## MCP server

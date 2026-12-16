@@ -109,7 +109,7 @@ export class Siro {
     return this.ledger
       .entries()
       .filter((e) => e.kind !== "swap" && e.at >= start.getTime() && (e.payer.toLowerCase() === this.address.toLowerCase() || e.payer === this.solanaAddress))
-      .reduce((a, e) => a + e.usd, 0);
+      .reduce((a, e) => a + (typeof e.usd === "number" && e.usd > 0 ? e.usd : 0), 0);
   }
 
   private async gate(a: Approval) {

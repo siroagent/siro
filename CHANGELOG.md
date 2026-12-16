@@ -4,6 +4,8 @@ Dates are UTC.
 
 ## 2026-12-16
 
+- CLI 0.1.10: raising a cap now needs the wallet owner. Until now `siro limits` raised caps without a password, and anything that could edit `~/.siro/config.json` could do the same, so an agent with a shell could lift its own caps. Now raising a cap or turning on swaps from MCP asks for the password in a terminal (`SIRO_PASSWORD` is not used there), and caps above the defaults are sealed with the wallet key. Without a valid seal the defaults apply: $0.10 a payment, $1 a day, $25 a swap, swaps from MCP off. If you had raised your caps, set them once more after updating. A program that can read your password can still decrypt the key, so keep the balance small.
+- CLI 0.1.10: emptying `spend.jsonl` no longer resets the daily cap of a wallet that is running, and a negative entry in it no longer lowers the day's spend. Restarting after the file is emptied still starts the count again.
 - Docs and the Sell page now say it plainly: the $SIRO holder discount covers Siro's own tools. Tools listed by sellers charge everyone the list price, and the seller receives all of it. Nothing changed in how payments work.
 - The winter season now covers every page and menu, Ask included: the logo wears a Santa hat and blocks of frozen snow, the lights made of the latest paid calls hang under every header, and snow rests on the keys, plates, menus and Search. It comes and goes by the clock, as before.
 - An `/api/` path that does not exist now answers 404 `not_found`. It used to answer 500.

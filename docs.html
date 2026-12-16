@@ -362,6 +362,7 @@ siro holder                    <span class="c"># $SIRO held: holder discount, fr
 siro history</code></pre>
         </figure>
         <p>Every payment and swap asks for confirmation unless you add <code class="inline">--yes</code>; the caps apply either way. <code class="inline">--network base</code>, <code class="inline">solana</code>, <code class="inline">arbitrum</code> or <code class="inline">polygon</code> pays in USDC on that network instead of USDG on Robinhood Chain. Swaps run on <code class="inline">robinhood</code> or <code class="inline">base</code>. Set <code class="inline">SIRO_PASSWORD</code> for scripts and for <code class="inline">siro mcp</code>.</p>
+        <p>Raising a cap, or turning on swaps from MCP, asks for the wallet password in a terminal; <code class="inline">SIRO_PASSWORD</code> does not count there. Caps above the defaults are sealed with the wallet key, so a program that edits <code class="inline">config.json</code> gets the default caps back. A program that can read your password can still decrypt the key itself, so keep the balance small.</p>
         <p>The wallet also has a Solana address, derived from the same key. <code class="inline">siro export-key --solana</code> prints that key in the form Phantom and Solflare import. Files live in <code class="inline">~/.siro</code>, or wherever <code class="inline">SIRO_HOME</code> points: <code class="inline">keystore.json</code>, <code class="inline">config.json</code> for caps and network, and <code class="inline">spend.jsonl</code> for history.</p>
       </section>
 
