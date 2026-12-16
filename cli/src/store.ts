@@ -1,13 +1,13 @@
 // Local state in ~/.siro (or $SIRO_HOME):
 //   keystore.json  the agent key, encrypted with scrypt + AES-256-GCM under your password
-//   config.json    spending caps and default network
+//   config.json    spending caps and default network; caps above the defaults carry a seal made with the key
 //   spend.jsonl    one line per payment or swap, used for the daily cap and `siro history`
-import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Hex } from "viem";
-import { NETS, type Limits, type Net, type SpendEntry } from "./core.js";
+import { DEFAULT_LIMITS, NETS, type Limits, type Net, type SpendEntry } from "./core.js";
 
 export const HOME = process.env.SIRO_HOME || join(homedir(), ".siro");
 const KEYSTORE = join(HOME, "keystore.json");
@@ -78,13 +78,48 @@ export function loadKey(password: string): Hex {
   }
 }
 
-export type Config = { network: Net; limits: Limits; mcpSwaps?: boolean };
-const DEFAULTS: Config = { network: "robinhood", limits: { perPayment: 0.1, perDay: 1, perSwap: 25 }, mcpSwaps: false };
+export type Config = { network: Net; limits: Limits; mcpSwaps?: boolean; seal?: string };
+const DEFAULTS: Config = { network: "robinhood", limits: DEFAULT_LIMITS, mcpSwaps: false };
+const CAPS = ["perPayment", "perDay", "perSwap"] as const;
 
+/** config.json as written. Nothing here is proven to come from the owner: payments use `ownerConfig`. */
 export function config(): Config {
-  if (!existsSync(CONFIG)) return DEFAULTS;
+  if (!existsSync(CONFIG)) return { ...DEFAULTS, limits: { ...DEFAULTS.limits } };
   const c = JSON.parse(readFileSync(CONFIG, "utf8"));
-  return { network: NETS.includes(c.network) ? c.network : "robinhood", limits: { ...DEFAULTS.limits, ...c.limits }, mcpSwaps: c.mcpSwaps === true };
+  return { network: NETS.includes(c.network) ? c.network : "robinhood", limits: { ...DEFAULTS.limits, ...c.limits }, mcpSwaps: c.mcpSwaps === true, ...(typeof c.seal === "string" ? { seal: c.seal } : {}) };
+}
+
+/** The same config with every cap held to its default, and swaps from MCP off. */
+function held(c: Config): Config {
+  const cap = (k: (typeof CAPS)[number]) => {
+    const v: unknown = c.limits[k];
+    return typeof v === "number" && v > 0 && v <= DEFAULTS.limits[k] ? v : DEFAULTS.limits[k];
+  };
+  return { network: c.network, limits: { perPayment: cap("perPayment"), perDay: cap("perDay"), perSwap: cap("perSwap") }, mcpSwaps: false };
+}
+
+/** True when the config allows no more than a new wallet does, so it needs no seal. */
+export const withinDefaults = (c: Config) => c.mcpSwaps !== true && CAPS.every((k) => held(c).limits[k] === c.limits[k]);
+
+function sealOf(key: Hex, c: Config) {
+  return createHmac("sha256", Buffer.from(key.slice(2), "hex"))
+    .update(JSON.stringify(["siro-caps-v1", ...CAPS.map((k) => c.limits[k]), c.mcpSwaps === true]))
+    .digest("hex");
+}
+
+/** Marks these caps as set by whoever holds the wallet password. */
+export const sealConfig = (key: Hex, c: Config): Config => ({ ...c, seal: sealOf(key, c) });
+
+/**
+ * The caps payments are held to. A program that edits config.json cannot make the seal without the key,
+ * so anything above the defaults that it writes is ignored.
+ */
+export function ownerConfig(key: Hex): Config & { ignored?: boolean } {
+  const c = config();
+  if (withinDefaults(c)) return c;
+  const want = Buffer.from(sealOf(key, c));
+  const got = Buffer.from(c.seal ?? "");
+  return got.length === want.length && timingSafeEqual(got, want) ? c : { ...held(c), ignored: true };
 }
 
 export function saveConfig(c: Config) {

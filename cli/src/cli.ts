@@ -6,7 +6,7 @@ import { PAY_NETWORKS, payNetworkOf } from "../../shared/catalog";
 import { NETS, SiroError, isNet, type Approval, type Net } from "./core.js";
 import { openWallet } from "./local.js";
 import { solanaKeyFromEvm } from "../../shared/solana";
-import { HOME, config, hasWallet, keystoreAddress, keystoreSolana, loadKey, rememberSolana, saveConfig, saveKey, spendLog } from "./store.js";
+import { HOME, config, hasWallet, keystoreAddress, keystoreSolana, loadKey, ownerConfig, rememberSolana, saveConfig, saveKey, sealConfig, spendLog, withinDefaults, type Config } from "./store.js";
 import { VERSION } from "./version.js";
 import { updateNotice } from "./update.js";
 
@@ -17,6 +17,7 @@ Wallet
   siro address                      print the wallet addresses (EVM and Solana)
   siro balance                      USDG / USDC and gas on every payment network
   siro limits [--per-payment 0.1] [--per-day 1] [--per-swap 25] [--network <net>] [--mcp-swaps on|off]
+                                    raising a cap asks for the wallet password
   siro history [--days 7]           payments and swaps from this machine
   siro export-key [--solana]        print the private key, or the Solana key for Phantom/Solflare
 
@@ -214,22 +215,42 @@ async function main() {
     }
 
     case "limits": {
-      const c = config();
       const num = (k: string) => {
         const v = a.flags[k];
         if (v === undefined) return undefined;
         const n = Number(v);
-        if (!(n > 0)) die(`--${k} must be a positive number`);
+        if (v === true || !(n > 0 && Number.isFinite(n))) die(`--${k} must be a positive number`);
         return n;
       };
-      c.limits.perPayment = num("per-payment") ?? c.limits.perPayment;
-      c.limits.perDay = num("per-day") ?? c.limits.perDay;
-      c.limits.perSwap = num("per-swap") ?? c.limits.perSwap;
-      if (c.limits.perPayment > c.limits.perDay) die("The per-payment cap cannot be above the daily cap.");
-      c.network = net(a.flags.network) ?? c.network;
-      if (a.flags["mcp-swaps"] !== undefined) c.mcpSwaps = a.flags["mcp-swaps"] === "on";
+      const asked = { perPayment: num("per-payment"), perDay: num("per-day"), perSwap: num("per-swap") };
+      const swaps = a.flags["mcp-swaps"];
+      if (swaps !== undefined && swaps !== "on" && swaps !== "off") die("--mcp-swaps must be on or off");
+      const network = net(a.flags.network);
+      const change = (c: Config): Config => ({
+        ...c,
+        network: network ?? c.network,
+        limits: { perPayment: asked.perPayment ?? c.limits.perPayment, perDay: asked.perDay ?? c.limits.perDay, perSwap: asked.perSwap ?? c.limits.perSwap },
+        mcpSwaps: swaps === undefined ? c.mcpSwaps : swaps === "on",
+      });
+
+      const now = config();
+      let c = change(now);
+      if (swaps !== undefined || Object.values(asked).some((v) => v !== undefined)) {
+        const raises = (["perPayment", "perDay", "perSwap"] as const).some((k) => c.limits[k] > now.limits[k]) || (c.mcpSwaps && !now.mcpSwaps);
+        if (raises || !withinDefaults(c)) {
+          if (!hasWallet()) die("No wallet yet. Run `siro init` first, then raise the caps.");
+          // SIRO_PASSWORD is not read here: an agent's environment may hold it, and only the owner raises caps.
+          if (!process.stdin.isTTY) die("These caps need the wallet owner. Run this in a terminal and type the wallet password.");
+          const key = loadKey(await ask("These caps need the wallet owner. Wallet password: ", true));
+          const { ignored: _, ...owned } = ownerConfig(key);
+          c = sealConfig(key, change(owned));
+        } else c = { ...c, seal: undefined };
+        if (c.limits.perPayment > c.limits.perDay) die("The per-payment cap cannot be above the daily cap.");
+      }
       if (Object.keys(a.flags).length) saveConfig(c);
-      return console.log(`Per payment $${c.limits.perPayment} · per day $${c.limits.perDay} · per swap $${c.limits.perSwap} · network ${c.network} · swaps from MCP ${c.mcpSwaps ? "on" : "off"}`);
+      console.log(`Per payment $${c.limits.perPayment} · per day $${c.limits.perDay} · per swap $${c.limits.perSwap} · network ${c.network} · swaps from MCP ${c.mcpSwaps ? "on" : "off"}`);
+      if (!withinDefaults(c) && !c.seal) console.log("! Not set with your password, so the default caps apply until you set these again with `siro limits`.");
+      return;
     }
 
     case "history": {

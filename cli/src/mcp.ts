@@ -6,8 +6,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { SiroError } from "./core.js";
-import { openWallet } from "./local.js";
-import { config, spendLog } from "./store.js";
+import { unlock } from "./local.js";
+import { spendLog } from "./store.js";
 import { updateNotice } from "./update.js";
 import { VERSION } from "./version.js";
 
@@ -48,7 +48,7 @@ export async function runMcp() {
     process.stderr.write("Set SIRO_PASSWORD in your MCP client's env for this server.\n");
     process.exit(1);
   }
-  const wm = openWallet(password);
+  const { wm, mcpSwaps } = unlock(password);
   // Never printed (stdout is the protocol): an outdated CLI shows up in siro_wallet instead.
   const update = updateNotice(VERSION, process.env.SIRO_URL ?? "https://siroagent.com").catch(() => null);
   const server = new McpServer({ name: "siro", version: VERSION });
@@ -58,7 +58,7 @@ export async function runMcp() {
     { title: "Wallet status", description: "The agent wallet's addresses, stablecoin and gas balances on Robinhood Chain, Base, Solana, Arbitrum and Polygon, spending caps and today's spend.", inputSchema: {} },
     async () => {
       try {
-        return text({ address: wm.address, balances: await wm.balances(), limits: wm.limits, spentTodayUsd: Number(wm.spentToday().toFixed(6)), network: wm.network, swapsEnabled: !!config().mcpSwaps, version: VERSION, update: await update });
+        return text({ address: wm.address, balances: await wm.balances(), limits: wm.limits, spentTodayUsd: Number(wm.spentToday().toFixed(6)), network: wm.network, swapsEnabled: mcpSwaps(), version: VERSION, update: await update });
       } catch (e) {
         return failure(e);
       }
@@ -165,7 +165,7 @@ export async function runMcp() {
     async ({ from, to, amount, network }) => {
       try {
         const q = await wm.swapQuote(from, to, amount, network);
-        return text({ network: q.network, pay: `${q.amountIn} ${q.tokenIn.symbol}`, receiveAbout: `${q.amountOut} ${q.tokenOut.symbol}`, amountInUsd: q.amountInUsd, amountOutUsd: q.amountOutUsd, costPct: q.impactPct, gasUsd: q.gasUsd, swapsEnabled: !!config().mcpSwaps });
+        return text({ network: q.network, pay: `${q.amountIn} ${q.tokenIn.symbol}`, receiveAbout: `${q.amountOut} ${q.tokenOut.symbol}`, amountInUsd: q.amountInUsd, amountOutUsd: q.amountOutUsd, costPct: q.impactPct, gasUsd: q.gasUsd, swapsEnabled: mcpSwaps() });
       } catch (e) {
         return failure(e);
       }
@@ -180,7 +180,7 @@ export async function runMcp() {
       inputSchema: { from: z.string(), to: z.string(), amount: z.string(), network: SWAP_NET, slippagePct: z.number().min(0.05).max(5).optional().describe("Max slippage, default 1%.") },
     },
     async ({ from, to, amount, network, slippagePct }) => {
-      if (!config().mcpSwaps) return failure(new SiroError("swaps_disabled", "Swaps from MCP are off. The wallet owner can enable them with `siro limits --mcp-swaps on`."));
+      if (!mcpSwaps()) return failure(new SiroError("swaps_disabled", "Swaps from MCP are off. The wallet owner can enable them with `siro limits --mcp-swaps on`."));
       try {
         const q = await wm.swapQuote(from, to, amount, network);
         const r = await wm.swap(q, { slippageBps: Math.round((slippagePct ?? 1) * 100) });
