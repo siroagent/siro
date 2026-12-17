@@ -2,6 +2,10 @@
 
 Dates are UTC.
 
+## 2026-12-17
+
+- The team's Solana wallet, `8H11…XR99`, is now on the team list, so its calls no longer count as outside usage or toward the weekly buyback. It had made one call, a $0.001 test of Solana payments on 17 December.
+
 ## 2026-12-16
 
 - Quotes: Solana no longer drops out of some 402 quotes. The lookup it needs took longer than a quote may wait whenever a fresh server instance answered, so about one quote in six left Solana out (9 of 51 measured). The answer is now refreshed every minute and shared by all instances. If Coinbase's facilitator is down for more than three minutes, Solana is still left out, because it could not be paid.
