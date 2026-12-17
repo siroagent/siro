@@ -39,7 +39,12 @@ export type Service = {
 
 /** Partner x402 services Siro shows first when a search matches. Each one is probed for its real 402
  *  before it is shown, so a partner appears only while its endpoint is up and payable. */
-export const FEATURED: { partner: string; name: string; url: string; method?: "GET" | "POST"; input?: Record<string, string>; words: string[] }[] = [
+export const FEATURED: { partner: string; name: string; url: string; method?: "GET" | "POST"; input?: Record<string, string>; words: string[];
+  /** The address to probe when the service answers 402 only with an input. `url` stays the one shown and called. */
+  probe?: string;
+  /** Shown instead of the 402's own description, which can be about the one input that was probed. */
+  description?: string;
+}[] = [
   {
     partner: "ApexFaucet",
     name: "Robinhood Chain launch feed with a real sell test",
@@ -75,6 +80,16 @@ export const FEATURED: { partner: string; name: string; url: string; method?: "G
     method: "POST",
     input: { symbol: "NVDA" },
     words: ["omen", "trade call", "trade calls", "trading call", "buy or sell", "should i buy", "should i sell", "trade signal", "trade signals", "trading signal", "trading signals", "entry and invalidation"],
+  },
+  // 402 read 17 Dec (UTC): Scrooge takes 0.10 USDG on 4663, and answers 400 until a token is named.
+  {
+    partner: "Scrooge",
+    name: "Rug scan of a Robinhood Chain token: who launched it, who bought first, what they still hold",
+    url: "https://scrooge.exchange/api/agent",
+    probe: "https://scrooge.exchange/api/agent?action=rugscan&token=SCROOGE",
+    input: { action: "rugscan", token: "0x... (Robinhood Chain token)" },
+    description: "Scans one Robinhood Chain token by address or symbol: the dev's earlier launches and holdings, buys in the launch block and first minute, who holds the liquidity, the top 10 wallets and the creator fee. Keep action set to rugscan.",
+    words: ["scrooge", "rug", "rugs", "rug scan", "rug check", "rug pull", "rugpull", "rugged", "who launched", "dev wallet", "deployer", "first buyers", "launch block", "sniper", "snipers", "insider", "insiders", "bundle", "bundled", "top holders"],
   },
 ];
 const PROBE_FOR = 600;
@@ -134,8 +149,8 @@ export function matchFeatured(query: string) {
 export async function featured(env: Env, query: string): Promise<Service[]> {
   const found = await Promise.all(
     matchFeatured(query).map(async (f): Promise<Service | null> => {
-      const s = await probe(f.url, f.method);
-      return s?.payable ? { ...s, method: f.method ?? s.method, input: s.input ?? f.input ?? null, name: `${f.name} (${f.partner})`, featured: f.partner } : null;
+      const s = await probe(f.probe ?? f.url, f.method);
+      return s?.payable ? { ...s, url: f.url, description: f.description ?? s.description, method: f.method ?? s.method, input: s.input ?? f.input ?? null, name: `${f.name} (${f.partner})`, featured: f.partner } : null;
     }),
   );
   const out = found.filter((s): s is Service => s !== null);
