@@ -22,6 +22,8 @@ describe("featured partners", () => {
     expect(matchFeatured("should I buy or sell NVDA, any trade call?").map((f) => f.partner)).toContain("Omen");
     expect(matchFeatured("run a rug scan on this token").map((f) => f.partner)).toContain("Scrooge");
     expect(matchFeatured("who launched this coin, any snipers?").map((f) => f.partner)).toContain("Scrooge");
+    // The search Ask makes for a rug scan (worker/agent.ts).
+    expect(matchFeatured("who launched it, first buyers").map((f) => f.partner)).toEqual(["Scrooge"]);
     expect(matchFeatured("persian rugby shirts").map((f) => f.partner)).not.toContain("Scrooge");
     expect(matchFeatured("omens and portents").map((f) => f.partner)).not.toContain("Omen");
   });
