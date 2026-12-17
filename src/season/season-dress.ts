@@ -275,6 +275,8 @@ function snowAll() {
 /** Runs on every page, after the shell has drawn the frame. */
 export function dress() {
   document.documentElement.dataset.season = "xmas";
+  // Its own address, so no browser keeps the hat in its cache after the season.
+  document.querySelector<HTMLLinkElement>('link[rel="icon"]')?.setAttribute("href", "/favicon-winter.svg");
   defs();
   frostLogos();
   void lights();

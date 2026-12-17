@@ -4,6 +4,7 @@ Dates are UTC.
 
 ## 2026-12-17
 
+- The icon in the browser tab wears the Santa hat during the winter season, then goes back to the normal one by the clock.
 - The team's Solana wallet, `8H11…XR99`, is now on the team list, so its calls no longer count as outside usage or toward the weekly buyback. It had made one call, a $0.001 test of Solana payments on 17 December.
 
 ## 2026-12-16
