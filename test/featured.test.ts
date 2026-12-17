@@ -20,7 +20,21 @@ describe("featured partners", () => {
     expect(matchFeatured("where do the v4 hook fees go").map((f) => f.url)).toContain("https://bucks-check.vercel.app/undertow");
     expect(matchFeatured("hooked on stocks")).toEqual([]);
     expect(matchFeatured("should I buy or sell NVDA, any trade call?").map((f) => f.partner)).toContain("Omen");
+    expect(matchFeatured("run a rug scan on this token").map((f) => f.partner)).toContain("Scrooge");
+    expect(matchFeatured("who launched this coin, any snipers?").map((f) => f.partner)).toContain("Scrooge");
+    expect(matchFeatured("persian rugby shirts").map((f) => f.partner)).not.toContain("Scrooge");
     expect(matchFeatured("omens and portents").map((f) => f.partner)).not.toContain("Omen");
+  });
+
+  it("with their own probe address keep a plain url, which is the one the relay knows", () => {
+    const own = FEATURED.filter((f) => f.probe);
+    expect(own.map((f) => f.partner)).toContain("Scrooge");
+    for (const f of own) {
+      expect(f.url, f.partner).not.toContain("?");
+      expect(f.probe!.split("?")[0], f.partner).toBe(f.url);
+      const asked = new URL(f.probe!).searchParams;
+      expect([...asked.keys()].sort(), f.partner).toEqual(Object.keys(f.input ?? {}).sort());
+    }
   });
 
   it("read the price and networks from a v2 402", () => {

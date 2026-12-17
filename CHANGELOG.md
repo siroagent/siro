@@ -4,6 +4,8 @@ Dates are UTC.
 
 ## 2026-12-17
 
+- Featured partner: Scrooge's rug scan of a Robinhood Chain token comes up in discovery, in Ask, Budget, the MCP server and `siro discover`. Scrooge charges 0.10 USDG and is paid directly; Siro takes no cut. A partner whose service asks for an input before it states a price can now name an address to probe.
+- The icon in the browser tab wears the Santa hat during the winter season, then goes back to the normal one by the clock.
 - The team's Solana wallet, `8H11…XR99`, is now on the team list, so its calls no longer count as outside usage or toward the weekly buyback. It had made one call, a $0.001 test of Solana payments on 17 December.
 
 ## 2026-12-16
