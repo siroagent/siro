@@ -354,6 +354,8 @@ export function mountShell(page: Page) {
 
   if (inSeason()) void import("./season/season-dress").then((m) => m.dress());
 
+  void import("./rewards/promo").then((m) => m.rewardsPromo(page));
+
   quietAsk(document.querySelector("[data-quiet-ask]"));
 
   const more = document.querySelector<HTMLElement>("[data-more]");
