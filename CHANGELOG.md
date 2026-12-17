@@ -4,6 +4,7 @@ Dates are UTC.
 
 ## 2026-12-17
 
+- `0x2e08…33dd` turned out to be a team wallet, so it is now on the team list: its one call ($0.01) no longer counts as outside usage, and it gets no new-wallet reward. Its slot goes to the next new wallet, `0xeb12…9614`, checked against our own wallets and the ones we funded. The count stays at about 24 of 25.
 - Featured partner: Scrooge's rug scan of a Robinhood Chain token comes up in discovery, in Ask, Budget, the MCP server and `siro discover`. Scrooge charges 0.10 USDG and is paid directly; Siro takes no cut. A partner whose service asks for an input before it states a price can now name an address to probe.
 - Ask now sends a rug scan, "who launched it" and "who bought first" to the partner that scans launches. It used to answer them with a sell test, or with nothing.
 - Ask explains a partner's paid rug scan or sell test once the result is in. It used to quote the same call again.
