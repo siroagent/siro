@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { FUNDED_PAYERS, PARTNER_TEST_PAYERS, PROOF_PAYERS, mediaKeyOf, outsideTeam, resultReceipt } from "../worker/proof";
-import { FUNDED, PARTNER_TEST, TEAM } from "../tools/buyback-core.mjs";
+import { FUNDED, PARTNER_TEST, TEAM, countable } from "../tools/buyback-core.mjs";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -70,6 +70,15 @@ describe("outsideTeam", () => {
       { payer: "0xaaa", calls: 1, amount: 1_000, days: 1 },
     ]);
     expect(o).toMatchObject({ payers: 1, paidCalls: 1 });
+  });
+  it("leaves out the team's Solana wallet as the ledger spells it", () => {
+    const sol = "8H11mpcCksCPHnaSxAWaDydcThE2rmDNN9az5kPXR99";
+    const o = outsideTeam([
+      { payer: sol, calls: 1, amount: 1_000, days: 1 },
+      { payer: "0xaaa", calls: 1, amount: 1_000, days: 1 },
+    ]);
+    expect(o).toMatchObject({ payers: 1, paidCalls: 1 });
+    expect(countable([{ id: 1, payer: sol, resource: "gas-now", status: "confirmed" }], new Set(["gas-now"]), 0)).toEqual([]);
   });
   it("uses the same wallet lists as the buyback tool", () => {
     expect([...PROOF_PAYERS].sort()).toEqual([...TEAM].sort());
