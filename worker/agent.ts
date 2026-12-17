@@ -48,7 +48,7 @@ Rules:
 - Prefer a Siro resource when one fits. When none does, search third-party x402 services with {"discover":"<3-6 word query>"}.
 - For a swap the user asked for, propose {"swap":{"network":"robinhood|base","from":"ETH","to":"USDG","amount":"0.01"}} with the amount in units of the "from" token. Symbols: ETH, WETH, USDG (Robinhood), USDC (Base), Robinhood stock tickers like TSLA, or a 0x address. Never suggest a trade on your own initiative; only when the user asks.
 - network is "robinhood" unless the user says Base.
-- After a tool result arrives, explain it briefly and plainly. Do not repeat raw JSON. Never invent numbers that are not in the result.
+- After a tool result arrives, explain it briefly and plainly. Never propose the same call again for a request that already has its result. Do not repeat raw JSON. Never invent numbers that are not in the result.
 - Never give financial advice or promise returns. Never ask for private keys or seed phrases.
 - Reply with JSON only, no prose around it:
 {"reply":"what you say to the user (markdown allowed, short)","call":null}
@@ -113,6 +113,12 @@ export function partnerSearch(asked: string): "sell test" | "rug scan" | null {
   return SELL_TEST.test(asked) ? "sell test" : null;
 }
 
+/** The message this turn answers. Empty after a tool result: that turn explains the result, and must not quote the same call again. */
+export function askedNow(turns: { role: string; content: string }[]): string {
+  const last = turns.at(-1);
+  return last?.role === "user" ? last.content : "";
+}
+
 agent.post("/", async (c) => {
   if (!originAllowed(c)) return c.json({ error: { code: "forbidden_origin", message: "Use Ask on siroagent.com or the /v1 API." } }, 403);
   const ip = await hashIp(clientIp(c), c.env.IP_SALT);
@@ -144,9 +150,11 @@ agent.post("/", async (c) => {
   }
   let { reply, call } = parse(text);
   // A sell test is something Siro's own tools cannot do, and the model tends to offer new-pools anyway.
-  const asked = [...turns].reverse().find((t) => t.role === "user")?.content ?? "";
+  const asked = askedNow(turns);
   const partner = partnerSearch(asked);
-  if (partner === "rug scan" && !(call && "swap" in call)) {
+  // With a result already in the chat, "who were the snipers?" is about that result unless it names a token.
+  const fresh = /0x[0-9a-f]{40}/i.test(asked) || !turns.some((t) => t.role === "tool");
+  if (partner === "rug scan" && fresh && !(call && "swap" in call)) {
     call = { discover: "who launched it, first buyers" };
     reply = "A partner service can scan this launch:";
   }

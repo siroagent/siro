@@ -6,6 +6,7 @@ Dates are UTC.
 
 - Featured partner: Scrooge's rug scan of a Robinhood Chain token comes up in discovery, in Ask, Budget, the MCP server and `siro discover`. Scrooge charges 0.10 USDG and is paid directly; Siro takes no cut. A partner whose service asks for an input before it states a price can now name an address to probe.
 - Ask now sends a rug scan, "who launched it" and "who bought first" to the partner that scans launches. It used to answer them with a sell test, or with nothing.
+- Ask explains a partner's paid rug scan or sell test once the result is in. It used to quote the same call again.
 - The icon in the browser tab wears the Santa hat during the winter season, then goes back to the normal one by the clock.
 - The team's Solana wallet, `8H11…XR99`, is now on the team list, so its calls no longer count as outside usage or toward the weekly buyback. It had made one call, a $0.001 test of Solana payments on 17 December.
 
