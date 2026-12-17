@@ -21,6 +21,7 @@ export default defineConfig({
             sell: "sell.html",
             start: "start.html",
             signals: "signals.html",
+            rewards: "rewards.html",
             notFound: "404.html",
           },
         },
