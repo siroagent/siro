@@ -1,0 +1,53 @@
+/* New-wallet rewards: set like the Signal log (bench, hairline facts), plus the claim row and the list. */
+
+.rw__act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin: 16px 0;
+}
+.rw__status {
+  margin: 0;
+  min-height: 1.4em;
+}
+.rw__status--ok {
+  color: var(--settled);
+}
+.rw__status--no {
+  color: var(--refused);
+}
+.rw__msg pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 12px 0 0;
+  margin: 0;
+}
+.rw__wrap {
+  overflow-x: auto;
+}
+.rw__short {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .rw__full {
+    display: none;
+  }
+  .rw__short {
+    display: inline;
+  }
+}
+.rw__table td {
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--hair);
+  vertical-align: top;
+}
+.rw__table .mono {
+  overflow-wrap: anywhere;
+}
+.rw__wait {
+  color: var(--label);
+}
+.rw__mine td {
+  font-weight: 600;
+}

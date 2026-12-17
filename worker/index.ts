@@ -18,6 +18,8 @@ import { TOKENS } from "../shared/swap";
 import { mcp, serverCard } from "./mcp";
 import { openapi } from "./openapi";
 import { doorList, openDoor } from "./doors";
+import { claimReward, rewardList } from "./rewards";
+import { Fail } from "./fail";
 import { llmsTxt } from "./llms";
 import { v1 } from "./v1";
 import { sell } from "./sell";
@@ -51,6 +53,20 @@ api.get("/health", async (c) => {
 
 const LEDGER_MAX = 500;
 
+
+/** New-wallet rewards: the 15 wallets, which ones claimed, and the transfer sent to each (shared/rewards.ts). */
+api.get("/rewards", async (c) => c.json(await rewardList(c.env)));
+
+/** Claim with a signed message: { address, signature } over claimMessage(address). Moves nothing on-chain. */
+api.post("/rewards/claim", async (c) => {
+  const body = await c.req.json().catch(() => null);
+  try {
+    return c.json(await claimReward(c.env, body));
+  } catch (e) {
+    if (e instanceof Fail) return c.json({ error: e.code, message: e.message }, e.status);
+    throw e;
+  }
+});
 
 /** Winter doors: the open tool, the past ones, and how many calls are left today. */
 api.get("/doors", async (c) => c.json(await doorList(c.env)));
@@ -285,7 +301,7 @@ const safeList = (s: string) => {
 };
 
 // Clean URLs for the multi-page site.
-const PAGES: Record<string, string> = { "/ask": "/ask.html", "/budget": "/budget.html", "/tools": "/tools.html", "/activity": "/activity.html", "/docs": "/docs.html", "/roadmap": "/shipped.html", "/siro": "/siro.html", "/guides/memoria": "/guide-memoria.html", "/sell": "/sell.html", "/start": "/start.html", "/signals": "/signals.html", "/privacy": "/privacy.html" };
+const PAGES: Record<string, string> = { "/ask": "/ask.html", "/budget": "/budget.html", "/tools": "/tools.html", "/activity": "/activity.html", "/docs": "/docs.html", "/roadmap": "/shipped.html", "/siro": "/siro.html", "/guides/memoria": "/guide-memoria.html", "/sell": "/sell.html", "/start": "/start.html", "/signals": "/signals.html", "/rewards": "/rewards.html", "/privacy": "/privacy.html" };
 for (const [path, file] of Object.entries(PAGES)) {
   app.get(path, (c) => c.env.ASSETS.fetch(new URL(file, c.req.url)));
 }

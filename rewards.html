@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New-wallet rewards · Siro</title>
+  <meta name="description" content="The first 15 outside wallets that paid for a Siro tool each get 1,000,000 $SIRO. Claim with one signature. Unclaimed rewards are burned.">
+  <link rel="canonical" href="https://siroagent.com/rewards">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://siroagent.com/rewards">
+  <meta property="og:title" content="New-wallet rewards · Siro">
+  <meta property="og:description" content="15 wallets, 1,000,000 $SIRO each. Claim with one signature. Unclaimed rewards are burned.">
+  <meta property="og:image" content="https://siroagent.com/og.jpg?v=3">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@siro_agent">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#f2f3f5">
+</head>
+<body>
+<main id="main">
+  <div class="wrap">
+    <header class="tok-page__head grid">
+      <h1>New-wallet rewards</h1>
+      <p class="lede">The first 15 wallets outside the Siro team that paid for a real call, one per person, each get 1,000,000 $SIRO. Claim it here with one signature before <span data-close>25 December 2026, 23:59 UTC</span>. Rewards that are not claimed by then are burned.</p>
+    </header>
+
+    <noscript><p class="tok-page__p">This page needs JavaScript to read the list and sign a claim. The list is also at <a href="/api/rewards">/api/rewards</a> as JSON.</p></noscript>
+
+    <section class="tok-page__sec" id="claim" aria-labelledby="claim-h">
+      <h2 id="claim-h">Claim</h2>
+      <p class="tok-page__p">Connect the wallet that paid Siro. If it is on the list, your wallet shows the message below and asks you to sign it. Signing sends nothing, approves nothing and costs no gas. The team then sends 1,000,000 $SIRO to that same address on Robinhood Chain, usually within a day, and the transaction shows in the list.</p>
+      <div class="rw__act">
+        <button class="btn" type="button" data-claim>Connect wallet and claim</button>
+        <p class="rw__status" data-status role="status" aria-live="polite"></p>
+      </div>
+      <details class="rw__msg">
+        <summary>The message you sign</summary>
+        <pre class="mono" data-msg>Siro new-wallet reward
+
+I claim 1,000,000 $SIRO for &lt;your address&gt;, sent to this same address on Robinhood Chain.
+
+This signature sends nothing and approves nothing.</pre>
+      </details>
+    </section>
+
+    <div class="rails tok-page__rails" aria-hidden="true"></div>
+
+    <section class="tok-page__sec" id="list" aria-labelledby="list-h">
+      <h2 id="list-h">The 15 wallets</h2>
+      <p class="tok-page__p" data-count aria-live="polite">Reading the list.</p>
+      <div class="rw__wrap">
+        <table class="table rw__table" data-rows hidden>
+          <caption class="sr">The 15 reward wallets, whether each claimed, and the $SIRO transfer</caption>
+          <thead><tr><th scope="col">#</th><th scope="col">Wallet</th><th scope="col">Claimed (UTC)</th><th scope="col">Sent</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="rails tok-page__rails" aria-hidden="true"></div>
+
+    <section class="tok-page__sec" id="rules" aria-labelledby="rules-h">
+      <h2 id="rules-h">Rules</h2>
+      <dl class="tok-page__facts">
+        <div><dt>Who is on the list</dt><dd>The first 15 new wallets outside the team that paid for a Siro tool, one per person. Wallets funded by each other or by the same wallet count once. Team wallets, wallets Siro funded and partner test wallets are left out. Every call is on <a href="/activity">Activity</a>.</dd></div>
+        <div><dt>How to claim</dt><dd>Sign the message above with the wallet on the list. Nothing else is ever asked: no token approval, no transfer, no seed phrase. Claims happen only on siroagent.com/rewards. Anything else that says it is a Siro claim is not.</dd></div>
+        <div><dt>Agents</dt><dd>An agent can claim without this page: sign the message with its own key (EIP-191) and POST <code class="inline">{"address", "signature"}</code> to <code class="inline">/api/rewards/claim</code>. Smart wallets on Base or Robinhood Chain can sign with their contract (ERC-1271).</dd></div>
+        <div><dt>When it arrives</dt><dd>The team sends each claimed reward by hand from its own wallet, usually within a day. Each transfer is linked in the list.</dd></div>
+        <div><dt>Unclaimed</dt><dd>Claims close <span data-close>25 December 2026, 23:59 UTC</span>. What is left is burned (sent to 0x…dEaD) and the burn transaction is linked here.</dd></div>
+      </dl>
+      <p class="tok-page__p" data-burn hidden></p>
+    </section>
+  </div>
+</main>
+<script type="module" src="/src/rewards/main.ts"></script>
+</body>
+</html>
