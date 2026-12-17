@@ -1,0 +1,139 @@
+/* Rewards call-out: an ink strip under the home hero with a slow light sweep, and the first-visit dialog. */
+
+.rwp {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: var(--key-ink, #14171c);
+  color: #f2f3f5;
+  text-decoration: none;
+}
+.rwp::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, 0.16) 50%, transparent 65%);
+  transform: translateX(-100%);
+  animation: rwp-sweep 4.5s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes rwp-sweep {
+  0%,
+  35% {
+    transform: translateX(-100%);
+  }
+  75%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+.rwp--card {
+  border-radius: 8px;
+  box-shadow: var(--l2, 0 6px 18px rgba(16, 20, 26, 0.18));
+}
+.rwp__in {
+  display: flex;
+  padding-left: 18px;
+  padding-right: 18px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding-top: 16px;
+  padding-bottom: 16px;
+}
+.rwp__amt {
+  font-size: 17px;
+}
+.rwp__amt b {
+  font-weight: 700;
+}
+.rwp__txt {
+  flex: 1 1 260px;
+  font-size: 14px;
+  color: rgba(242, 243, 245, 0.78);
+}
+.rwp__left {
+  color: #f2f3f5;
+}
+.rwp__key {
+  background: #f2f3f5;
+  color: #14171c;
+}
+.rwp:hover .rwp__key {
+  background: #fff;
+}
+.rwp:focus-visible {
+  outline: 2px solid #f2f3f5;
+  outline-offset: -4px;
+}
+
+.rwd__body {
+  padding: 8px 18px 18px;
+}
+.rwd__big {
+  margin: 4px 0 10px;
+  font-size: 18px;
+  line-height: 1.4;
+}
+.rwd__shine {
+  font-weight: 700;
+  background: linear-gradient(100deg, var(--ink) 40%, #8a9099 50%, var(--ink) 60%) 0 0 / 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: rwd-shine 3s ease-in-out infinite;
+}
+@keyframes rwd-shine {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+.rwd__p {
+  margin: 0 0 16px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.rwd__keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rwp::after,
+  .rwd__shine {
+    animation: none;
+  }
+  .rwd__shine {
+    color: var(--ink);
+    background: none;
+  }
+}
+
+/* The card takes its own row in the hero grid (src/home/home.css), under the headline. */
+.rwp--card {
+  grid-area: r;
+  margin: 28px 0 0;
+}
+.hero__in:has(.rwp--card) {
+  grid-template-areas:
+    "h h h h h h h s s s s s"
+    "r r r r r r r r r r r r"
+    "f f f f f f f f f f f f";
+}
+@media (max-width: 899px) {
+  .hero__in:has(.rwp--card) {
+    grid-template-areas: "h" "r" "s" "f";
+  }
+}
+@media (max-width: 759px) {
+  .hero__in:has(.rwp--card) {
+    grid-template-areas: "h" "r" "f" "s";
+  }
+  .rwp--card {
+    margin-top: 18px;
+  }
+}
