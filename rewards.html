@@ -29,7 +29,7 @@
 
     <section class="tok-page__sec" id="claim" aria-labelledby="claim-h">
       <h2 id="claim-h">Claim</h2>
-      <p class="tok-page__p">Connect the wallet that paid Siro. If it is on the list, your wallet shows the message below and asks you to sign it. Signing sends nothing, approves nothing and costs no gas. The team then sends 1,000,000 $SIRO to that same address on Robinhood Chain, usually within a day, and the transaction shows in the list.</p>
+      <p class="tok-page__p">Connect the wallet that paid Siro. If it is on the list, your wallet shows the message below and asks you to sign it. Signing sends nothing, approves nothing and costs no gas. The Siro dev wallet then buys 1,000,000 $SIRO and sends it to that same address on Robinhood Chain, usually within a day, and the transaction shows in the list.</p>
       <div class="rw__act">
         <button class="btn" type="button" data-claim>Connect wallet and claim</button>
         <p class="rw__status" data-status role="status" aria-live="polite"></p>
@@ -66,8 +66,8 @@ This signature sends nothing and approves nothing.</pre>
         <div><dt>Who is on the list</dt><dd>The first 15 new wallets outside the team that paid for a Siro tool, one per person. Wallets funded by each other or by the same wallet count once. Team wallets, wallets Siro funded and partner test wallets are left out. Every call is on <a href="/activity">Activity</a>.</dd></div>
         <div><dt>How to claim</dt><dd>Sign the message above with the wallet on the list. Nothing else is ever asked: no token approval, no transfer, no seed phrase. Claims happen only on siroagent.com/rewards. Anything else that says it is a Siro claim is not.</dd></div>
         <div><dt>Agents</dt><dd>An agent can claim without this page: sign the message with its own key (EIP-191) and POST <code class="inline">{"address", "signature"}</code> to <code class="inline">/api/rewards/claim</code>. Smart wallets on Base or Robinhood Chain can sign with their contract (ERC-1271).</dd></div>
-        <div><dt>When it arrives</dt><dd>The team sends each claimed reward by hand from its own wallet, usually within a day. Each transfer is linked in the list.</dd></div>
-        <div><dt>Unclaimed</dt><dd>Claims close <span data-close>25 December 2026, 23:59 UTC</span>. What is left is burned (sent to 0x…dEaD) and the burn transaction is linked here.</dd></div>
+        <div><dt>Where it comes from</dt><dd>The Siro dev wallet, <a href="https://robinhoodchain.blockscout.com/address/0xe38cD4240e606e749f1c2340707Aacc3618e2b12" target="_blank" rel="noopener noreferrer"><code class="inline">0xe38cD4240e606e749f1c2340707Aacc3618e2b12</code></a>. It buys $SIRO on the market only for rewards that were claimed, and sends it to the winners the same day, so it never holds a stock of $SIRO for this. Each transfer is linked in the list, usually within a day of the claim.</dd></div>
+        <div><dt>Unclaimed</dt><dd>Claims close <span data-close>25 December 2026, 23:59 UTC</span>. For every reward that was not claimed, the dev wallet buys 1,000,000 $SIRO and burns it (sends it to 0x…dEaD) the same day. The burn transaction is linked here.</dd></div>
       </dl>
       <p class="tok-page__p" data-burn hidden></p>
     </section>
