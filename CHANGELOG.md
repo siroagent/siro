@@ -2,6 +2,10 @@
 
 Dates are UTC.
 
+## 2026-12-19
+
+- CLI 0.1.11, and paying from the site: when a paid service redirects to another site that then asks for payment, Siro stops before anything is signed and names that site. It used to follow the redirect and pay within your caps. A move from http to https on the same host still works.
+
 ## 2026-12-17
 
 - `/rewards` names the wallet rewards come from (the dev wallet `0xe38c…2b12`) and its rule: it buys $SIRO only for claimed rewards and sends it the same day, and buys and burns 1,000,000 for each unclaimed one after claims close.
