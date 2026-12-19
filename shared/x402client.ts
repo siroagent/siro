@@ -167,6 +167,16 @@ export function readSettlement(res: Response): { tx?: string; network?: string; 
   }
 }
 
+/** The origin a request ended up at when it is not the one asked for, else null. http to https on the same host is fine. */
+export function redirectedTo(asked: string, ended: string): string | null {
+  if (!ended || !URL.canParse(asked)) return null; // a Response made in code has no url; a relative URL is the page's own site
+  const a = new URL(asked);
+  const b = new URL(ended);
+  if (a.origin === b.origin) return null;
+  if (a.protocol === "http:" && b.protocol === "https:" && a.hostname === b.hostname && !a.port && !b.port) return null;
+  return b.origin;
+}
+
 export type PaidCall = { res: Response; paid: { req: Requirement; from: string; tx: string | null } | null };
 
 /**
@@ -181,6 +191,9 @@ export async function x402fetch(
   const f = opts.fetch ?? fetch;
   const first = await f(url, init);
   if (first.status !== 402) return { res: first, paid: null };
+  // fetch follows redirects, so the bill can come from a site the caller never named. Refuse before anything is signed.
+  const billedBy = redirectedTo(url, first.url);
+  if (billedBy) throw new X402Error("redirected", `${new URL(url).host} redirected to ${billedBy}, which is asking for payment. Nothing was signed. Call ${billedBy} directly if you meant to pay it.`);
   const quote = await readQuote(first);
   // Some servers (Siro among them) quote even when the input is wrong; never sign for that.
   if (quote.inputError) throw new X402Error(quote.inputError.code, quote.inputError.message);
