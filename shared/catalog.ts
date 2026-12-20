@@ -688,6 +688,9 @@ export const ROUTER: Resource = {
   tags: ["chat", "write", "answer", "cheap", "router", "auto"],
 };
 
+/** Data tools take a paid GET: short public inputs such as tickers and addresses, and a quick answer. */
+export const getPayable = (r: Resource) => !r.slow && ["onchain", "stocks", "markets", "prediction"].includes(r.category);
+
 export const byId = (id: string) => (id === ROUTER.id ? ROUTER : RESOURCES.find((r) => r.id === id));
 
 /** Official mark of the model maker or data source behind each resource (files in /logos).

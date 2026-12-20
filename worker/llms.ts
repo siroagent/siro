@@ -17,7 +17,7 @@ export function llmsTxt(env: Env, origin: string): string {
     "## How a call works",
     "",
     `1. POST ${origin}/v1/<id> with a JSON body. Without a payment the answer is 402 with the price and the networks it can be paid on.`,
-    "2. Sign one of those payments (x402 v2, exact scheme) and send the same POST with the PAYMENT-SIGNATURE header.",
+    "2. Sign one of those payments (x402 v2, exact scheme) and send the same request with the PAYMENT-SIGNATURE header. On-chain, stock, market and prediction tools also take GET, with the input as query parameters.",
     "3. Siro verifies the signature, runs the tool, and settles only after the tool returned a result. The response carries the result and a receipt with the transaction hash and the sha256 of the result.",
     "",
     "## If something fails",
