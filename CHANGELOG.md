@@ -5,6 +5,7 @@ Dates are UTC.
 ## 2026-12-20
 
 - Featured partner: Zolva's strategy backtest comes up in discovery, in Ask, Budget, the MCP server and `siro discover`. Zolva charges 0.03 USDG on Robinhood Chain and is paid directly; Siro takes no cut. A partner that refuses an empty request before it states a price can now be probed with a real one.
+- Ask now sends a strategy backtest to the partner that runs them. It used to offer price data, or find nothing.
 
 ## 2026-12-19
 
