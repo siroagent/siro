@@ -39,6 +39,7 @@ describe("paid GET", () => {
 
   const quote = async (path: string) => {
     const res = await v1.request(path, {}, env, ctx);
+    expect(res.headers.get("cache-control")).toBe("no-store");
     return { status: res.status, body: (await res.json()) as any };
   };
   let n = 0;
@@ -58,6 +59,7 @@ describe("paid GET", () => {
     expect(res.status).toBe(200);
     expect(((await res.json()) as any).receipt).toMatchObject({ payer: FROM, amountUsd: 0.001 });
     expect(res.headers.get("payment-response")).toBeTruthy();
+    expect(res.headers.get("cache-control")).toBe("no-store");
     expect(pay.run.mock.calls[0][2]).toEqual({ network: "base" });
     expect(pay.settle).toHaveBeenCalledTimes(1);
     const again = await v1.request(path, { headers }, env, ctx);

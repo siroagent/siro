@@ -339,6 +339,8 @@ async function runTool(c: Context<{ Bindings: Env }>, r: Resource, readInput: ()
 // of URLs, where logs keep them, so every other tool takes its payment over POST. HEAD lands here too and is never
 // charged, because its answer has no body.
 v1.get("/:id", async (c) => {
+  // A browser or proxy may keep a GET answer; a quote goes stale and a paid result belongs to its payer.
+  c.header("Cache-Control", "no-store");
   const r = byId(c.req.param("id"));
   if (!r) return err(c, 404, "not_found", `No resource ${c.req.param("id")}. See GET /v1/resources.`);
   if (c.req.method === "GET" && getPayable(r)) return runTool(c, r, async () => c.req.query());
