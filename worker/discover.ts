@@ -2,6 +2,7 @@
 // Bazaar index (Coinbase CDP). Also a narrow relay so the web app can call those services
 // despite CORS: it only forwards to URLs that discovery has returned, and it never signs or
 // holds anything. The payment header comes from the visitor's browser.
+import { PARTNER_ICONS } from "../shared/icons";
 import { Hono } from "hono";
 import { PAY_CHAINS } from "../shared/x402client";
 import { Fail } from "./fail";
@@ -44,6 +45,8 @@ export const FEATURED: { partner: string; name: string; url: string; method?: "G
   probe?: string;
   /** POST only: the service refuses an empty body before it quotes, so `input` is sent when probing. */
   probeInput?: boolean;
+  /** The partner's logo, as Siro's own copy in public/logos. */
+  icon?: string;
   /** Shown instead of the 402's own description, which can be about the one input that was probed. */
   description?: string;
 }[] = [
@@ -101,6 +104,7 @@ export const FEATURED: { partner: string; name: string; url: string; method?: "G
     method: "POST",
     input: { strategy: "mean_reversion", markets: ["NVDA", "ETH"], days: 30, compact: true },
     probeInput: true,
+    icon: `${PARTNER_ICONS}zolva.png`,
     description: "Replays momentum, mean_reversion or custom rules on 1 to 3 Zolva markets over the last 1 to 30 days of hourly closes: return against holding, maximum drawdown, win rate and trades, with 0.5% taken off every trade for fees and slippage. Past results only. A request it refuses is not charged.",
     words: ["zolva", "backtest", "backtests", "backtesting", "back test", "test a strategy", "test a trading strategy", "test my strategy", "strategy test", "mean reversion", "momentum strategy"],
   },
@@ -163,7 +167,7 @@ export async function featured(env: Env, query: string): Promise<Service[]> {
   const found = await Promise.all(
     matchFeatured(query).map(async (f): Promise<Service | null> => {
       const s = await probe(f.probe ?? f.url, f.method, f.probeInput ? f.input : undefined);
-      return s?.payable ? { ...s, url: f.url, description: f.description ?? s.description, method: f.method ?? s.method, input: s.input ?? f.input ?? null, name: `${f.name} (${f.partner})`, featured: f.partner } : null;
+      return s?.payable ? { ...s, url: f.url, description: f.description ?? s.description, icon: f.icon ?? s.icon, method: f.method ?? s.method, input: s.input ?? f.input ?? null, name: `${f.name} (${f.partner})`, featured: f.partner } : null;
     }),
   );
   const out = found.filter((s): s is Service => s !== null);

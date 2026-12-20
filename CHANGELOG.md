@@ -4,6 +4,10 @@ Dates are UTC.
 
 ## 2026-12-20
 
+- Zolva's logo shows next to its backtest in Ask and Budget, and `/api/discover` returns it as `icon`.
+
+## 2026-12-20
+
 - Featured partner: Zolva's strategy backtest comes up in discovery, in Ask, Budget, the MCP server and `siro discover`. Zolva charges 0.03 USDG on Robinhood Chain and is paid directly; Siro takes no cut. A partner that refuses an empty request before it states a price can now be probed with a real one.
 - Ask now sends a strategy backtest to the partner that runs them. It used to offer price data, or find nothing.
 - `/roadmap`: the 25-wallet goal is reached. The count is about 27 after `0x2cb4…7795`, `0xfd42…e82e` and `0x4f2a…dc9c`. The funding we could trace leads to no team wallet, no wallet we funded and no other payer. Chapter two still waits for the new-wallet rewards.

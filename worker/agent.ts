@@ -200,7 +200,7 @@ agent.post("/", async (c) => {
     if (JSON.stringify(input).length > 8000) return c.json({ reply: "That request is too large to send to a third-party service.", proposal: null });
     return c.json({
       reply: typeof pick.reply === "string" ? pick.reply : reply,
-      proposal: { kind: "external", name: svc.name ?? new URL(svc.url).host, url: svc.url, method: svc.method, price: String(svc.priceUsd), description: svc.description, input },
+      proposal: { kind: "external", name: svc.name ?? new URL(svc.url).host, url: svc.url, method: svc.method, price: String(svc.priceUsd), description: svc.description, icon: svc.icon, input },
     });
   }
 

@@ -765,6 +765,11 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+.bd-svc__icon {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: -6px;
+}
 .bd-svc__price {
   font-size: 17px;
   white-space: nowrap;

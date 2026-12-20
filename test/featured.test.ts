@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { existsSync } from "node:fs";
+import { ownIcon } from "../shared/icons";
 import { FEATURED, matchFeatured, normalize, probeTtl } from "../worker/discover";
 
 describe("featured partners", () => {
@@ -50,6 +52,17 @@ describe("featured partners", () => {
     })!;
     expect(s.payable).toBe(true);
     expect(s.priceUsd).toBe(0.03);
+  });
+
+  it("show only logos Siro serves itself, and each one exists", () => {
+    const own = FEATURED.filter((f) => f.icon);
+    expect(own.map((f) => f.partner)).toContain("Zolva");
+    for (const f of own) {
+      const path = ownIcon(f.icon);
+      expect(path, f.partner).not.toBeNull();
+      expect(existsSync(`public${path}`), f.partner).toBe(true);
+    }
+    for (const bad of ["https://example.com/logo.png", "https://siroagent.com/logos/../x.png", 'https://siroagent.com/logos/a.png" onerror="x', null]) expect(ownIcon(bad)).toBeNull();
   });
 
   it("with their own probe address keep a plain url, which is the one the relay knows", () => {
