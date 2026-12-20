@@ -11,6 +11,10 @@ describe("questions Ask sends to a partner", () => {
 
   it.each(["can I sell this token?", "is it a honeypot", "is this a rug?", "rug check it and tell me if it can be sold"])("sell test: %s", (q) => expect(partnerSearch(q)).toBe("sell test"));
 
+  it.each(["backtest a mean reversion strategy on NVDA", "run a back-test of momentum on ETH", "has anyone backtested buying the dip on TSLA"])("backtest: %s", (q) => expect(partnerSearch(q)).toBe("backtest"));
+
+  it.each(["what is a backtest?", "explain backtesting", "write a python backtest script", "test my website"])("not a paid backtest: %s", (q) => expect(partnerSearch(q)).toBeNull());
+
   it.each(["draw a persian rug on a wooden floor with rugby players", "what is trending on Robinhood Chain", "read x402.org"])("neither: %s", (q) => expect(partnerSearch(q)).not.toBe("rug scan"));
 });
 
