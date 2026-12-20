@@ -1,9 +1,9 @@
-// The paid API. Every resource is POST /v1/<id>; without a payment it answers 402 with a quote
+// The paid API. Every resource is POST /v1/<id>, and the data tools also take GET; without a payment it answers 402 with a quote
 // for every network it can be paid on (USDG on Robinhood Chain; USDC on Solana, Base, Arbitrum, Polygon). The work runs after the facilitator verifies the
 // signature and settles only when the work succeeded, so a failed call is never charged.
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
-import { CATEGORIES, RESOURCES, ROUTER, byId, toUnits } from "../shared/catalog";
+import { CATEGORIES, RESOURCES, ROUTER, byId, getPayable, toUnits, type Resource } from "../shared/catalog";
 import { bazaarExtension } from "./bazaar";
 import { DOOR_UNITS, doorFor, doorInfo, giveBackDoor, openDoor, takeDoor } from "./doors";
 import { Fail } from "./fail";
@@ -64,6 +64,8 @@ const describe = (env: Env, origin: string, networks: string[]) => (r: (typeof R
   // Where the work runs: the maker above made the model, this host runs it. "Siro" means Siro's own chain or market reads.
   host: r.via === "replicate" ? "Replicate" : r.via === "gateway" ? "Cloudflare AI Gateway" : r.via === "octio" ? "Octio" : r.provider === "Workers AI" ? "Cloudflare Workers AI" : "Siro",
   method: "POST",
+  // Every way to pay for this tool. GET takes the same input as query parameters.
+  methods: getPayable(r) ? ["POST", "GET"] : ["POST"],
   url: `${origin}/v1/${r.id}`,
   x402Version: 2,
   // Slow renders are quoted on EVM chains only: a signed Solana transaction expires before they finish.
@@ -149,17 +151,22 @@ v1.post("/:id", async (c) => {
   const r = byId(c.req.param("id"));
   if (!r) return err(c, 404, "not_found", `No resource ${c.req.param("id")}. See GET /v1/resources.`);
   if (Number(c.req.header("content-length") ?? 0) > 200_000) return err(c, 413, "body_too_large", "Body is larger than 200 KB.");
+  return runTool(c, r, () =>
+    c.req.json().catch(() => {
+      throw new Fail(400, "invalid_json", "Body must be JSON.");
+    }),
+  );
+});
 
+/** Quote, verify, run, settle: the same path whether the input came in a JSON body or a query string. */
+async function runTool(c: Context<{ Bindings: Env }>, r: Resource, readInput: () => Promise<unknown>) {
   // Input is checked before any payment is verified, so a bad request is never charged. Without a
   // payment the answer is always the 402 quote (crawlers and directories probe with empty bodies);
   // the input problem rides along as a hint.
   let input: Record<string, unknown> | undefined;
   let inputError: Fail | undefined;
   try {
-    const raw = await c.req.json().catch(() => {
-      throw new Fail(400, "invalid_json", "Body must be JSON.");
-    });
-    input = prepare(r, raw);
+    input = prepare(r, await readInput());
   } catch (e) {
     if (!(e instanceof Fail)) throw e;
     inputError = e;
@@ -325,14 +332,16 @@ v1.post("/:id", async (c) => {
     result,
     receipt: { network: req.network, asset: chain.symbol, amountUsd: Number(amount) / 1e6, payer, tx, ms, resultSha256: rr.sha, ...(picked ? { model: picked.model } : {}), ...(holder ? { holderDiscountPct: holder.tier.discountPct, fullPriceUsd: Number(full) / 1e6 } : {}), ...(door ? { door: door.day, fullPriceUsd: Number(full) / 1e6 } : {}), ...(pending ? { status: "pending" } : {}) },
   });
-});
+}
 
-// GET answers with the same 402 quote as an unpaid POST, so scanners and preflight checks that probe with GET
-// (x402 scanners and directories) see a paid resource instead of a 404. Paying still happens over POST: the quote's
-// bazaar extension names the method, and a paid GET is turned away before anything is verified or charged.
+// GET quotes every tool, so scanners that probe with GET see a paid resource. The data tools can also be paid over
+// GET, with their input in the query string, for x402 clients that cannot send a body. Prompts and links stay out
+// of URLs, where logs keep them, so every other tool takes its payment over POST. HEAD lands here too and is never
+// charged, because its answer has no body.
 v1.get("/:id", async (c) => {
   const r = byId(c.req.param("id"));
   if (!r) return err(c, 404, "not_found", `No resource ${c.req.param("id")}. See GET /v1/resources.`);
+  if (c.req.method === "GET" && getPayable(r)) return runTool(c, r, async () => c.req.query());
   if (c.req.header("payment-signature") ?? c.req.header("x-payment")) {
     c.header("Allow", "POST");
     return err(c, 405, "use_post", `Send the paid call as POST /v1/${r.id} with a JSON body. Nothing was charged.`);
