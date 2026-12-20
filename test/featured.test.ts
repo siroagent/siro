@@ -28,6 +28,30 @@ describe("featured partners", () => {
     expect(matchFeatured("omens and portents").map((f) => f.partner)).not.toContain("Omen");
   });
 
+  it("finds Zolva for a backtest, not for other tests", () => {
+    for (const q of ["backtest a mean reversion strategy on NVDA", "back-test momentum", "Zolva"]) expect(matchFeatured(q).map((f) => f.partner), q).toContain("Zolva");
+    for (const q of ["sell test", "test my website", "momentum in physics"]) expect(matchFeatured(q).map((f) => f.partner), q).not.toContain("Zolva");
+  });
+
+  it("probes with a real input only where the service needs one to quote", () => {
+    const own = FEATURED.filter((f) => f.probeInput);
+    expect(own.map((f) => f.partner)).toEqual(["Zolva"]);
+    for (const f of own) {
+      expect(f.method).toBe("POST");
+      expect(Object.keys(f.input ?? {}).length).toBeGreaterThan(0);
+    }
+  });
+
+  it("reads the price from Zolva's v1 402", () => {
+    const s = normalize({
+      x402Version: 1,
+      resource: "https://zolvaagent.app/api/x402/v1/backtest",
+      accepts: [{ scheme: "exact", network: "robinhood", asset: "0x5fc5360d0400a0fd4f2af552add042d716f1d168", maxAmountRequired: "30000", payTo: "0x1" }],
+    })!;
+    expect(s.payable).toBe(true);
+    expect(s.priceUsd).toBe(0.03);
+  });
+
   it("with their own probe address keep a plain url, which is the one the relay knows", () => {
     const own = FEATURED.filter((f) => f.probe);
     expect(own.map((f) => f.partner)).toContain("Scrooge");

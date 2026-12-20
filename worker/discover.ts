@@ -39,9 +39,11 @@ export type Service = {
 
 /** Partner x402 services Siro shows first when a search matches. Each one is probed for its real 402
  *  before it is shown, so a partner appears only while its endpoint is up and payable. */
-export const FEATURED: { partner: string; name: string; url: string; method?: "GET" | "POST"; input?: Record<string, string>; words: string[];
+export const FEATURED: { partner: string; name: string; url: string; method?: "GET" | "POST"; input?: Record<string, unknown>; words: string[];
   /** The address to probe when the service answers 402 only with an input. `url` stays the one shown and called. */
   probe?: string;
+  /** POST only: the service refuses an empty body before it quotes, so `input` is sent when probing. */
+  probeInput?: boolean;
   /** Shown instead of the 402's own description, which can be about the one input that was probed. */
   description?: string;
 }[] = [
@@ -90,6 +92,17 @@ export const FEATURED: { partner: string; name: string; url: string; method?: "G
     input: { action: "rugscan", token: "0x... (Robinhood Chain token)" },
     description: "Scans one Robinhood Chain token by address or symbol: the dev's earlier launches and holdings, buys in the launch block and first minute, who holds the liquidity, the top 10 wallets and the creator fee. Keep action set to rugscan.",
     words: ["scrooge", "rug", "rugs", "rug scan", "rug check", "rug pull", "rugpull", "rugged", "who launched", "dev wallet", "deployer", "first buyers", "launch block", "sniper", "snipers", "insider", "insiders", "bundle", "bundled", "top holders"],
+  },
+  // Paid once on 20 Dec (UTC): Zolva takes 0.03 USDG on 4663 (x402 v1) and answers 400 until strategy and markets are valid.
+  {
+    partner: "Zolva",
+    name: "Backtest a trading strategy on Robinhood Chain markets, compared with holding",
+    url: "https://zolvaagent.app/api/x402/v1/backtest",
+    method: "POST",
+    input: { strategy: "mean_reversion", markets: ["NVDA", "ETH"], days: 30, compact: true },
+    probeInput: true,
+    description: "Replays momentum, mean_reversion or custom rules on 1 to 3 Zolva markets over the last 1 to 30 days of hourly closes: return against holding, maximum drawdown, win rate and trades, with 0.5% taken off every trade for fees and slippage. Past results only. A request it refuses is not charged.",
+    words: ["zolva", "backtest", "backtests", "backtesting", "back test", "test a strategy", "test a trading strategy", "test my strategy", "strategy test", "mean reversion", "momentum strategy"],
   },
 ];
 const PROBE_FOR = 600;
@@ -149,7 +162,7 @@ export function matchFeatured(query: string) {
 export async function featured(env: Env, query: string): Promise<Service[]> {
   const found = await Promise.all(
     matchFeatured(query).map(async (f): Promise<Service | null> => {
-      const s = await probe(f.probe ?? f.url, f.method);
+      const s = await probe(f.probe ?? f.url, f.method, f.probeInput ? f.input : undefined);
       return s?.payable ? { ...s, url: f.url, description: f.description ?? s.description, method: f.method ?? s.method, input: s.input ?? f.input ?? null, name: `${f.name} (${f.partner})`, featured: f.partner } : null;
     }),
   );
@@ -159,14 +172,14 @@ export async function featured(env: Env, query: string): Promise<Service[]> {
 }
 
 /** The service as its own 402 describes it, or null when it does not answer with a payable 402. */
-async function probe(url: string, method: "GET" | "POST" = "GET"): Promise<Service | null> {
+async function probe(url: string, method: "GET" | "POST" = "GET", input: Record<string, unknown> = {}): Promise<Service | null> {
   const cache = caches.default;
   const key = new Request(`https://siroagent.com/__featured-probe?u=${encodeURIComponent(url)}`);
   const hit = await cache.match(key);
   if (hit) return (await hit.json()) as Service | null;
   const headers: Record<string, string> = { accept: "application/json", "user-agent": "SiroDiscovery/1.0 (+https://siroagent.com)" };
   if (method === "POST") headers["content-type"] = "application/json";
-  const res = await fetch(url, { method, headers, body: method === "POST" ? "{}" : undefined, signal: AbortSignal.timeout(8_000) }).catch(() => null);
+  const res = await fetch(url, { method, headers, body: method === "POST" ? JSON.stringify(input) : undefined, signal: AbortSignal.timeout(8_000) }).catch(() => null);
   let svc: Service | null = null;
   if (res?.status === 402) {
     let req: any = null;
