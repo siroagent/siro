@@ -6,7 +6,7 @@ import type { SwapQuote } from "../../shared/swap";
 import { uid } from "./format";
 
 export type ResourceProposal = { kind: "resource"; resource: string; name: string; price: string; category: string; input: Record<string, unknown> };
-export type ExternalProposal = { kind: "external"; name: string; url: string; method: string; price: string; description: string; input: Record<string, unknown> };
+export type ExternalProposal = { kind: "external"; name: string; url: string; method: string; price: string; description: string; icon?: string | null; input: Record<string, unknown> };
 export type SwapProposal = { kind: "swap"; network: NetworkKey; from: string; to: string; amount: string };
 export type Proposal = ResourceProposal | ExternalProposal | SwapProposal;
 

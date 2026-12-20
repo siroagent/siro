@@ -1,6 +1,7 @@
 // The quote strip: one faceplate per proposal. It is drawn from data every time, so it can change
 // in place (open, paying, settled, declined, failed) and judge itself against the live caps.
 import { CATEGORIES, NETWORKS, PAY_NETWORKS, byId, formatPrice, logoOf, type PayNetworkKey } from "../../shared/catalog";
+import { ownIcon } from "../../shared/icons";
 import { esc } from "../shell";
 import { assetOn, money, short, txUrl } from "./format";
 import { payingAddress, type PayEnv } from "./payer";
@@ -74,7 +75,9 @@ function top(q: Quote, id: string) {
     } catch {
       /* keep the raw url */
     }
-    return `<div class="quote__top quote__top--bare">
+    const icon = ownIcon(p.icon);
+    return `<div class="quote__top${icon ? "" : " quote__top--bare"}">
+      ${icon ? `<span class="quote__logo"><img src="${icon}" width="22" height="22" alt="" loading="lazy" decoding="async"></span>` : ""}
       <div class="quote__id">${heading}<p class="quote__meta">Third-party x402 service<code>${esc(p.method)} ${esc(host)}</code></p></div>
       ${price(p.price, q.was ? "quoted by the service" : "listed by the service")}
     </div>`;

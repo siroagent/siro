@@ -1,6 +1,7 @@
 // Pay a service outside Siro: search the open x402 index, then call a result from this budget.
 // pay.ts checks the caps against the service's own 402 before the confirm dialog opens.
 import { PAY_NETWORKS, payNetworkOf } from "../../shared/catalog";
+import { ownIcon } from "../../shared/icons";
 import { callExternal, discoverServices, network, type Service } from "../lib/pay";
 import { renderResult } from "../lib/render";
 import { esc } from "../shell";
@@ -27,12 +28,13 @@ function item(s: Service, i: number) {
     const k = payNetworkOf(n);
     return k ? PAY_NETWORKS[k].name : n;
   });
+  const icon = ownIcon(s.icon);
   const price = s.priceUsd !== null ? `<span class="live-num bd-svc__price">${usd(s.priceUsd)}<small>a call</small></span>` : "";
   const act = s.payable
     ? `<div class="bd-svc__act"><button class="key key--sm" type="button" data-try="${i}" aria-expanded="false" aria-controls="svc-try-${i}">Try it</button></div><div class="bd-svc__try" id="svc-try-${i}" hidden></div>`
     : `<p class="small muted bd-svc__act">Not payable from this budget: it takes ${esc(nets.join(", ") || "other networks")} only.</p>`;
   return `<li class="bd-svc${s.payable ? "" : " is-off"}">
-    <div class="bd-svc__head"><b class="bd-svc__name">${esc(s.name ?? hostOf(s.url))}</b>${price}</div>
+    <div class="bd-svc__head"><b class="bd-svc__name">${icon ? `<img class="bd-svc__icon" src="${icon}" width="24" height="24" alt="" loading="lazy" decoding="async">` : ""}${esc(s.name ?? hostOf(s.url))}</b>${price}</div>
     ${s.featured ? `<p class="small muted">Featured partner: ${esc(s.featured)}</p>` : ""}
     <p class="bd-svc__desc small">${esc(blurb(s.description || "No description given."))}</p>
     <code class="bd-svc__url">${esc(s.method)} ${esc(s.url)}</code>
