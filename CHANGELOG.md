@@ -2,6 +2,10 @@
 
 Dates are UTC.
 
+## 2026-12-20
+
+- Featured partner: Zolva's strategy backtest comes up in discovery, in Ask, Budget, the MCP server and `siro discover`. Zolva charges 0.03 USDG on Robinhood Chain and is paid directly; Siro takes no cut. A partner that refuses an empty request before it states a price can now be probed with a real one.
+
 ## 2026-12-19
 
 - CLI 0.1.11, and paying from the site: when a paid service redirects to another site that then asks for payment, Siro stops before anything is signed and names that site. It used to follow the redirect and pay within your caps. A move from http to https on the same host still works.
