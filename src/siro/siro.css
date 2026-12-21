@@ -149,3 +149,7 @@
 .burn__table th {
   white-space: nowrap;
 }
+
+.swap { margin-top: 24px; }
+.swap .small { margin-top: 12px; color: var(--label); }
+.swap__frame { display: block; width: 100%; max-width: 480px; height: 640px; border: 0; background: transparent; color-scheme: light; }
