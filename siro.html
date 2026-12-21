@@ -22,7 +22,7 @@
   <div class="wrap">
     <header class="tok-page__head grid">
       <h1>SIRO</h1>
-      <p class="lede">What the $SIRO token does inside Siro, read from the code and the chain. Every line here can be checked; nothing here is a price.</p>
+      <p class="lede">What the $SIRO token does inside Siro, read from the code and the chain. Every line here can be checked. The only price is the live quote inside the swap widget.</p>
     </header>
 
     <section class="tok-page__sec" aria-labelledby="ca-h">
@@ -35,6 +35,15 @@
         <div><dt>Contract check</dt><dd>Run on <time datetime="2026-11-30">30 Nov 2026</time> with Siro's own <a href="/tools/contract-check">Contract Check</a>, paid like any other call: no <code class="inline">owner()</code> function and no proxy, so the code cannot be swapped for a new version. That is all the check reads; it is not an audit.</dd></div>
         <div><dt>Explorer</dt><dd><a href="https://robinhoodchain.blockscout.com/token/0x4471866fee3309c542386ff2a2ffa755e8298497" target="_blank" rel="noopener noreferrer">Blockscout</a> · machine-readable at <a href="/.well-known/siro-token.json"><code class="inline">/.well-known/siro-token.json</code></a></dd></div>
       </dl>
+    </section>
+
+    <section class="tok-page__sec" id="swap" aria-labelledby="swap-h">
+      <h2 id="swap-h">Swap for $SIRO</h2>
+      <p class="tok-page__p">A swap widget by <a href="https://scrooge.exchange" target="_blank" rel="noopener noreferrer">Scrooge</a>, a router on Robinhood Chain, locked to the contract above. You connect to and sign with Scrooge, not Siro. Scrooge shows its fee before you swap; Siro adds none and earns nothing from it.</p>
+      <div class="swap" id="swap-slot">
+        <button class="key" type="button" id="swap-open">Open the swap</button>
+        <p class="small">Loads from scrooge.exchange when you press it.</p>
+      </div>
     </section>
 
     <div class="rails tok-page__rails" aria-hidden="true"></div>
@@ -122,7 +131,7 @@ curl https://siroagent.com/api/burns</code></pre>
 
     <section class="tok-page__sec tok-page__not" aria-labelledby="not-h">
       <h2 id="not-h">What this page does not say</h2>
-      <p class="tok-page__p">No price, no targets and no yield. The buyback follows a fixed rule from what agents pay, and nothing is paid to wallets for holding. $SIRO is never spent or locked to use Siro.</p>
+      <p class="tok-page__p">No targets and no yield, and no price beyond the swap widget's live quote. The buyback follows a fixed rule from what agents pay, and nothing is paid to wallets for holding. $SIRO is never spent or locked to use Siro.</p>
     </section>
   </div>
 </main>
