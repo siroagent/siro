@@ -2,6 +2,10 @@
 
 Dates are UTC.
 
+## 2026-12-21
+
+- `0x7ba1…a1d5` is a Siro team wallet, made to test the CLI on a cloud computer. It paid for one $0.001 call and no longer counts as outside in `/api/stats` or in the weekly buyback. No buyback ran while it was counted.
+
 ## 2026-12-20
 
 - The on-chain, stock, market and prediction tools can be paid over GET, with the input as query parameters, for x402 clients that cannot send a body. Same price, checks and receipt as POST. `/v1/resources` lists the `methods` each tool takes, and `/openapi.json` describes both.
