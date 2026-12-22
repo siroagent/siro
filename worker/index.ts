@@ -301,7 +301,7 @@ const safeList = (s: string) => {
 };
 
 // Clean URLs for the multi-page site.
-const PAGES: Record<string, string> = { "/ask": "/ask.html", "/budget": "/budget.html", "/tools": "/tools.html", "/activity": "/activity.html", "/docs": "/docs.html", "/roadmap": "/shipped.html", "/siro": "/siro.html", "/guides/memoria": "/guide-memoria.html", "/sell": "/sell.html", "/start": "/start.html", "/signals": "/signals.html", "/rewards": "/rewards.html", "/privacy": "/privacy.html" };
+const PAGES: Record<string, string> = { "/ask": "/ask.html", "/budget": "/budget.html", "/tools": "/tools.html", "/activity": "/activity.html", "/docs": "/docs.html", "/roadmap": "/shipped.html", "/siro": "/siro.html", "/guides/memoria": "/guide-memoria.html", "/guides/leeway-budget": "/guide-leeway.html", "/sell": "/sell.html", "/start": "/start.html", "/signals": "/signals.html", "/rewards": "/rewards.html", "/privacy": "/privacy.html" };
 for (const [path, file] of Object.entries(PAGES)) {
   app.get(path, (c) => c.env.ASSETS.fetch(new URL(file, c.req.url)));
 }

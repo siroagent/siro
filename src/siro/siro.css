@@ -153,3 +153,12 @@
 .swap { margin-top: 24px; }
 .swap .small { margin-top: 12px; color: var(--label); }
 .swap__frame { display: block; width: 100%; max-width: 480px; height: 640px; border: 0; background: transparent; color-scheme: light; }
+
+/* Recipe pages: tables scroll sideways on phones. Headers stay put, since a sticky header inside a
+   scrolling box covers the first row. */
+.recipe__intro { margin-bottom: 24px; }
+.recipe__scroll { overflow-x: auto; margin: 12px 0 16px; }
+.recipe__scroll .table thead th { position: static; }
+.recipe__tx { min-width: 640px; }
+.recipe__tx td, .recipe__tx th { white-space: nowrap; }
+.recipe__ask { border-left: 3px solid var(--label); padding-left: 16px; margin-left: 0; }

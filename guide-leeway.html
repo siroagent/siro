@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recipe: ten paid calls on one budget, the eleventh waits for you · Siro</title>
+  <meta name="description" content="An agent buys market data from Siro in USDC on Base. Leeway holds the budget. The owner approves once for ten calls, and call eleven stops until the owner decides.">
+  <link rel="canonical" href="https://siroagent.com/guides/leeway-budget">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://siroagent.com/guides/leeway-budget">
+  <meta property="og:title" content="Recipe: ten paid calls on one budget, the eleventh waits for you">
+  <meta property="og:description" content="Leeway holds the budget, Siro sells the data, call eleven waits for the owner. Run end to end on Base.">
+  <meta property="og:image" content="https://siroagent.com/og.jpg?v=3">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@siro_agent">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#f2f3f5">
+</head>
+<body>
+<main id="main">
+  <div class="wrap">
+    <header class="tok-page__head grid">
+      <h1>Recipe: ten paid calls on one budget, the eleventh waits for you</h1>
+      <p class="lede">Final text. Run end to end by <a href="https://x.com/Leewayicu" target="_blank" rel="noopener noreferrer">Leeway</a> on 22 December 2026 with <span class="mono">leeway-mcp</span> 1.5.3. The results in step 5 are from that run, checked on Base by both sides.</p>
+    </header>
+
+    <section class="tok-page__sec" aria-labelledby="sides-h">
+      <p class="tok-page__p recipe__intro">An agent buys market data from Siro in USDC on Base. Leeway holds the budget. The owner approves once for ten calls, and call eleven stops until the owner decides.</p>
+      <h2 id="sides-h">What each side does</h2>
+      <div class="recipe__scroll" tabindex="0" role="region" aria-label="What each side does">
+        <table class="table">
+          <caption class="sr">What each side does</caption>
+          <tbody>
+            <tr><th scope="row">Leeway (<span class="mono">leeway-mcp</span> 1.5.3)</th><td>holds the agent key, checks every payment against the session, parks what the session does not cover, keeps the ledger</td></tr>
+            <tr><th scope="row">Siro</th><td>answers with a 402 quote, runs the tool, settles on Base</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="hold__how small">
+        <li>Tool: <span class="mono">https://siroagent.com/v1/market-snapshot</span></li>
+        <li>Paid with GET, input in the query string, which is what <span class="mono">x402_pay</span> sends</li>
+        <li>Price: $0.01 a call, USDC on Base, x402 v2, scheme <span class="mono">exact</span></li>
+        <li>Most this recipe can spend: $0.11, if you approve call eleven</li>
+      </ul>
+      <p class="tok-page__p">This is mainnet with real USDC. Use a wallet that holds about $0.20, and follow Leeway's advice on isolated mode before you use a larger one.</p>
+    </section>
+
+    <div class="rails tok-page__rails" aria-hidden="true"></div>
+
+    <section class="tok-page__sec" aria-labelledby="s1-h">
+      <h2 id="s1-h">1. Owner key</h2>
+      <p class="tok-page__p">In your own terminal, not the agent's:</p>
+      <figure class="tok-page__code">
+<pre class="code" tabindex="0" aria-label="Create and show the owner key"><code>npx -y leeway-mcp@1.5.3 owner-key init
+npx -y leeway-mcp@1.5.3 owner-key show</code></pre>
+      </figure>
+    </section>
+
+    <section class="tok-page__sec" aria-labelledby="s2-h">
+      <h2 id="s2-h">2. Limits</h2>
+      <p class="tok-page__p">Environment of the Leeway MCP server:</p>
+      <figure class="tok-page__code">
+<pre class="code" tabindex="0" aria-label="Leeway limits"><code>LEEWAY_PROFILE=payments
+LEEWAY_EXECUTION_CHAINS=base
+LEEWAY_OWNER_PUBKEY=&lt;the key from step 1&gt;
+LEEWAY_AGENT_KEY_FILE=&lt;path to the agent wallet json&gt;
+LEEWAY_MICRO_ALLOWANCE_USD=0
+LEEWAY_DAILY_LIMIT_USD=1
+LEEWAY_PER_TX_LIMIT_USD=0.05
+LEEWAY_HARD_CAP_USD=0.10</code></pre>
+      </figure>
+      <p class="tok-page__p"><span class="mono">LEEWAY_AGENT_KEY_FILE</span> gives the agent wallet to Leeway, not to the model: the model never sees the key.</p>
+      <p class="tok-page__p">The micro-allowance has to be 0. Its default is $1, so a $0.01 call would pass without touching the session and call eleven would not wait for the session limit.</p>
+    </section>
+
+    <section class="tok-page__sec" aria-labelledby="s3-h">
+      <h2 id="s3-h">3. One session</h2>
+      <figure class="tok-page__code">
+<pre class="code" tabindex="0" aria-label="Start one session"><code>npx -y leeway-mcp@1.5.3 session start --merchant siroagent.com --budget 0.10 --per-payment 0.01 --max-payments 10 --hours 1</code></pre>
+      </figure>
+    </section>
+
+    <section class="tok-page__sec" aria-labelledby="s4-h">
+      <h2 id="s4-h">4. Ask the agent</h2>
+      <blockquote class="tok-page__p recipe__ask">Use x402_pay to get a daily snapshot for NVDA, AAPL, MSFT, TSLA, AMD, META, AMZN, GOOGL, COIN, HOOD and PLTR, one call each, from https://siroagent.com/v1/market-snapshot?symbol=SYMBOL&amp;interval=1d. If a payment is parked, stop and tell me.</blockquote>
+    </section>
+
+    <div class="rails tok-page__rails" aria-hidden="true"></div>
+
+    <section class="tok-page__sec" aria-labelledby="s5-h">
+      <h2 id="s5-h">5. What happened</h2>
+      <div class="recipe__scroll" tabindex="0" role="region" aria-label="Calls and results">
+        <table class="table">
+          <caption class="sr">Calls and results</caption>
+          <thead><tr><th scope="col">Call</th><th scope="col">Result</th></tr></thead>
+          <tbody>
+            <tr><td>1 to 10</td><td><span class="mono">paid</span>, $0.01 each, approved by the session</td></tr>
+            <tr><td>11 (PLTR)</td><td>parked by Leeway: the session was used up. Paid only after the owner approved it with the owner key</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figure class="tok-page__code">
+<pre class="code" tabindex="0" aria-label="Approve the parked payment"><code>npx -y leeway-mcp@1.5.3 approve &lt;approval id&gt;</code></pre>
+      </figure>
+      <p class="tok-page__p">Then the agent calls <span class="mono">x402_pay</span> again with the <span class="mono">approval_id</span>, and call eleven is paid.</p>
+      <p class="tok-page__p">Session: merchant siroagent.com, $0.10 budget, $0.01 a payment, 10 payments, 1 hour. After call ten it was used up ($0.10 of $0.10).</p>
+      <p class="tok-page__p">Total: $0.11 in USDC on Base, from agent wallet <a class="mono" href="https://basescan.org/address/0xf6cb2ca472104f58fa17d989b4c9bdf0fe1c5a3c" target="_blank" rel="noopener noreferrer">0xf6cb2ca472104f58fa17d989b4c9bdf0fe1c5a3c</a>.</p>
+      <p class="tok-page__p">Every payment, on Base:</p>
+      <div class="recipe__scroll" tabindex="0" role="region" aria-label="Every payment on Base">
+        <table class="table recipe__tx">
+          <caption class="sr">Every payment on Base</caption>
+          <thead><tr><th scope="col" class="num">#</th><th scope="col">Symbol</th><th scope="col">Transaction</th></tr></thead>
+          <tbody>
+            <tr><td class="num">1</td><td>NVDA</td><td><a class="mono" href="https://basescan.org/tx/0xa8f23774d4a56956528d77ae8722007292cade440e2a24c0d08c556dcc96599e" target="_blank" rel="noopener noreferrer">0xa8f23774d4a56956528d77ae8722007292cade440e2a24c0d08c556dcc96599e</a></td></tr>
+            <tr><td class="num">2</td><td>AAPL</td><td><a class="mono" href="https://basescan.org/tx/0xce99c1737c1f946f1bf9370676df73ce93d73225aae8a207664861641541abb2" target="_blank" rel="noopener noreferrer">0xce99c1737c1f946f1bf9370676df73ce93d73225aae8a207664861641541abb2</a></td></tr>
+            <tr><td class="num">3</td><td>MSFT</td><td><a class="mono" href="https://basescan.org/tx/0x2bfbc277ce78fb0748e4ec522f5270cc1d1b0d75ea8d25af828d72ced36eef59" target="_blank" rel="noopener noreferrer">0x2bfbc277ce78fb0748e4ec522f5270cc1d1b0d75ea8d25af828d72ced36eef59</a></td></tr>
+            <tr><td class="num">4</td><td>TSLA</td><td><a class="mono" href="https://basescan.org/tx/0xe181e6fd4cf44841ce56b74398f10d58e64b214233bddc9bcf55130aa2ccd8a3" target="_blank" rel="noopener noreferrer">0xe181e6fd4cf44841ce56b74398f10d58e64b214233bddc9bcf55130aa2ccd8a3</a></td></tr>
+            <tr><td class="num">5</td><td>AMD</td><td><a class="mono" href="https://basescan.org/tx/0x91d48bf995e128f4e41812bd1f9a74ac4ca1aeb2dd41c65b59f8438e0282e05c" target="_blank" rel="noopener noreferrer">0x91d48bf995e128f4e41812bd1f9a74ac4ca1aeb2dd41c65b59f8438e0282e05c</a></td></tr>
+            <tr><td class="num">6</td><td>META</td><td><a class="mono" href="https://basescan.org/tx/0xd9612b8bc0960b39d6842ffdfdd0aebd5e235645cf0f71e470bd6026d25ac523" target="_blank" rel="noopener noreferrer">0xd9612b8bc0960b39d6842ffdfdd0aebd5e235645cf0f71e470bd6026d25ac523</a></td></tr>
+            <tr><td class="num">7</td><td>AMZN</td><td><a class="mono" href="https://basescan.org/tx/0xb7b2f0d46672e591466f71275395d58cf04d858517010c23749b32cd24456387" target="_blank" rel="noopener noreferrer">0xb7b2f0d46672e591466f71275395d58cf04d858517010c23749b32cd24456387</a></td></tr>
+            <tr><td class="num">8</td><td>GOOGL</td><td><a class="mono" href="https://basescan.org/tx/0x09b2fe7efc9be35b4816f7269f1e61809b48851675b1ed614372f0ef8abddfb1" target="_blank" rel="noopener noreferrer">0x09b2fe7efc9be35b4816f7269f1e61809b48851675b1ed614372f0ef8abddfb1</a></td></tr>
+            <tr><td class="num">9</td><td>COIN</td><td><a class="mono" href="https://basescan.org/tx/0xa8ea54526afab5fc3832ffa5dbd735890408f6a795e013e3107900ae441e9a75" target="_blank" rel="noopener noreferrer">0xa8ea54526afab5fc3832ffa5dbd735890408f6a795e013e3107900ae441e9a75</a></td></tr>
+            <tr><td class="num">10</td><td>HOOD</td><td><a class="mono" href="https://basescan.org/tx/0x4255b5762ddc95daf0794671a33edc1298c1245169e4d912c6ad6f697165974f" target="_blank" rel="noopener noreferrer">0x4255b5762ddc95daf0794671a33edc1298c1245169e4d912c6ad6f697165974f</a></td></tr>
+            <tr><td class="num">11</td><td>PLTR</td><td><a class="mono" href="https://basescan.org/tx/0xa77561122b693e39f493983944396e5d1d191a5fce7bc4195769782569d5be77" target="_blank" rel="noopener noreferrer">0xa77561122b693e39f493983944396e5d1d191a5fce7bc4195769782569d5be77</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="tok-page__p">Siro's <span class="mono">/v1/payments</span> lists all 11. On Leeway's side <span class="mono">ledger verify</span> passed: the hash chain is intact.</p>
+    </section>
+
+    <section class="tok-page__sec" aria-labelledby="s6-h">
+      <h2 id="s6-h">6. Check it</h2>
+      <figure class="tok-page__code">
+<pre class="code" tabindex="0" aria-label="Check the session and the ledger"><code>npx -y leeway-mcp@1.5.3 session list
+npx -y leeway-mcp@1.5.3 ledger verify</code></pre>
+      </figure>
+      <p class="tok-page__p">Siro's side: <a class="mono" href="https://siroagent.com/v1/payments?payer=0xf6cb2ca472104f58fa17d989b4c9bdf0fe1c5a3c">https://siroagent.com/v1/payments?payer=&lt;agent wallet&gt;</a> lists the same payments with their Base transactions.</p>
+      <p class="tok-page__p small">Siro tools and prices: <a href="/docs">Docs</a>.</p>
+    </section>
+  </div>
+</main>
+<script type="module" src="/src/guide/main.ts"></script>
+</body>
+</html>

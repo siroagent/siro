@@ -2,6 +2,10 @@
 
 Dates are UTC.
 
+## 2026-12-22
+
+- Recipe at `/guides/leeway-budget`: ten paid calls on one Leeway budget, the eleventh waits for the owner. Run end to end by Leeway with `leeway-mcp` 1.5.3, with all 11 Base transactions; linked from the MCP section of Docs.
+
 ## 2026-12-21
 
 - `0x7ba1…a1d5` is a Siro team wallet, made to test the CLI on a cloud computer. It paid for one $0.001 call and no longer counts as outside in `/api/stats` or in the weekly buyback. No buyback ran while it was counted.
