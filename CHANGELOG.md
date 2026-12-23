@@ -2,6 +2,10 @@
 
 Dates are UTC.
 
+## 2026-12-23
+
+- CLI 0.1.12: deleting or emptying `~/.siro/spend.jsonl` no longer resets the daily cap for a new `siro pay` or `siro call`. On Robinhood Chain, Base, Arbitrum and Polygon each payment now signs with the day's next numbered nonce, made from the wallet key, and Siro asks the token contract how many of them are used before it pays. Payments the chain shows that the file does not count at the full per-payment cap. A running `siro mcp` already kept its own count. On Solana, and when the chain cannot be reached, the count still comes from the file.
+
 ## 2026-12-22
 
 - Recipe at `/guides/leeway-budget`: ten paid calls on one Leeway budget, the eleventh waits for the owner. Run end to end by Leeway with `leeway-mcp` 1.5.3, with all 11 Base transactions; linked from the MCP section of Docs.
