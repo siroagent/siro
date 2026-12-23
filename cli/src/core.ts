@@ -6,7 +6,7 @@
 // Every payment is checked against per-payment and daily caps before anything is signed;
 // swaps are checked against a per-swap cap. Nothing is ever sent to Siro but the signed
 // payment header the x402 protocol requires.
-import { createPublicClient, createWalletClient, erc20Abi, formatUnits, http, type Hex, type LocalAccount, type PublicClient } from "viem";
+import { createPublicClient, createWalletClient, encodePacked, erc20Abi, formatUnits, http, keccak256, type Hex, type LocalAccount, type PublicClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { arbitrum, base, polygon, robinhood } from "viem/chains";
 import { TOKENS, executeSwap, quoteSwap, resolveToken, type Net as SwapNet, type SwapQuote, type Token } from "../../shared/swap";
@@ -42,6 +42,8 @@ export type SiroOptions = {
   ledger?: { entries(): SpendEntry[]; record(e: SpendEntry): void };
   /** Called before every payment or swap. Return false to refuse. Default: allow within caps. */
   approve?: (a: Approval) => boolean | Promise<boolean>;
+  /** Testing hook: answers EIP-3009 authorizationState instead of the chain. */
+  authorizationState?: (net: Net, token: Hex, authorizer: Hex, nonce: Hex) => Promise<boolean>;
   /** RPC URLs per network. Solana defaults to `${baseUrl}/api/solana`. */
   rpc?: Partial<Record<Net, string>>;
 };
@@ -74,6 +76,11 @@ export class Siro {
   private approveFn?: SiroOptions["approve"];
   private rpc: Partial<Record<Net, string>>;
   private clients: Partial<Record<EvmNet, PublicClient>> = {};
+  private authClients: Partial<Record<EvmNet, PublicClient>> = {};
+  /** Seed for the day's payment nonces, derived from the key; null when the wallet was given an account instead. */
+  private nonceSeed: Hex | null;
+  private planned = new WeakMap<Requirement, Hex>();
+  private authState?: SiroOptions["authorizationState"];
   readonly solana: SolanaPayer | null;
   readonly solanaAddress: string | null;
 
@@ -88,6 +95,8 @@ export class Siro {
     this.ledger = o.ledger ?? { entries: () => mem, record: (e) => void mem.push(e) };
     this.approveFn = o.approve;
     this.rpc = o.rpc ?? {};
+    this.nonceSeed = o.privateKey ? keccak256(encodePacked(["bytes32", "string"], [o.privateKey, "siro day nonces v1"])) : null;
+    this.authState = o.authorizationState;
     const sol = o.solana ?? (o.privateKey ? solanaKeyFromEvm(o.privateKey) : null);
     const solRpc = this.rpc.solana ?? `${this.baseUrl}/api/solana`;
     this.solana = sol ? { address: sol.address, sign: sol.sign, blockhash: () => latestBlockhash(solRpc) } : null;
@@ -112,7 +121,57 @@ export class Siro {
       .reduce((a, e) => a + (typeof e.usd === "number" && e.usd > 0 ? e.usd : 0), 0);
   }
 
-  private async gate(a: Approval) {
+  /**
+   * EVM payments sign with nonces counted from 0 each day, derived from the key so only this wallet can
+   * reproduce them. The token contract remembers every nonce it settled, so the chain says how many payments
+   * this wallet made today on that token, whatever spend.jsonl says. Returns that count, which is also the
+   * next nonce to use, or null when the chain cannot be asked (an account without a key, Solana, an RPC error).
+   * Nonces settle in order because each payment takes the first one not yet used.
+   */
+  private async paidTodayOnChain(req: Requirement): Promise<number | null> {
+    if (!this.nonceSeed || req.chain.vm === "svm") return null;
+    const net = req.chain.key as EvmNet;
+    const used = (i: number) => {
+      const nonce = this.dayNonce(req, i);
+      if (this.authState) return this.authState(net, req.asset as Hex, this.address, nonce);
+      const c = (this.authClients[net] ??= createPublicClient({ chain: CHAINS[net], transport: http(this.rpc[net], { retryCount: 1, timeout: 8000 }) }) as PublicClient);
+      return c.readContract({ address: req.asset as Hex, abi: AUTH_STATE_ABI, functionName: "authorizationState", args: [this.address, nonce] }) as Promise<boolean>;
+    };
+    try {
+      if (!(await used(0))) return 0;
+      let lo = 0;
+      let hi = 1;
+      while (await used(hi)) {
+        lo = hi;
+        hi *= 2;
+        if (hi > 1 << 16) return hi;
+      }
+      while (hi - lo > 1) {
+        const m = (lo + hi) >> 1;
+        if (await used(m)) lo = m;
+        else hi = m;
+      }
+      return hi;
+    } catch {
+      return null;
+    }
+  }
+
+  private dayNonce(req: Requirement, i: number): Hex {
+    const d = new Date();
+    const day = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+    return keccak256(encodePacked(["bytes32", "string"], [this.nonceSeed!, `${req.chain.key}|${req.asset.toLowerCase()}|${day}|${i}`]));
+  }
+
+  /** Payments the chain shows for today on this network that spend.jsonl does not. */
+  private missingFromLog(net: Net, onChain: number): number {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const logged = this.ledger.entries().filter((e) => e.kind !== "swap" && e.network === net && e.at >= start.getTime() && e.payer.toLowerCase() === this.address.toLowerCase()).length;
+    return Math.max(0, onChain - logged);
+  }
+
+  private async gate(a: Approval, missing = 0) {
     if (a.kind === "swap") {
       if (a.usd > this.limits.perSwap) throw new SiroError("over_swap_cap", `$${a.usd.toFixed(2)} is above the per-swap cap of $${this.limits.perSwap}.`);
     } else {
@@ -121,9 +180,12 @@ export class Siro {
         const day = a.usd > this.limits.perDay ? ` --per-day ${a.usd}` : "";
         throw new SiroError("over_payment_cap", `$${a.usd} is above the per-payment cap of $${this.limits.perPayment}. To allow it, the wallet owner can run: siro limits --per-payment ${a.usd}${day}`);
       }
-      if (this.spentToday() + a.usd > this.limits.perDay + 1e-9) {
-        const need = Math.ceil(this.spentToday() + a.usd);
-        throw new SiroError("over_daily_cap", `This would pass the daily cap of $${this.limits.perDay} ($${this.spentToday().toFixed(4)} spent today). To allow it, the wallet owner can run: siro limits --per-day ${need}`);
+      // A payment the log lost counts at the full per-payment cap: its amount is unknown, so assume the most it could have been.
+      const spent = this.spentToday() + missing * this.limits.perPayment;
+      if (spent + a.usd > this.limits.perDay + 1e-9) {
+        const need = Math.ceil(spent + a.usd);
+        const lost = missing ? `, counting ${missing} payment${missing > 1 ? "s" : ""} made today that spend.jsonl does not show at the per-payment cap` : "";
+        throw new SiroError("over_daily_cap", `This would pass the daily cap of $${this.limits.perDay} ($${spent.toFixed(4)} spent today${lost}). To allow it, the wallet owner can run: siro limits --per-day ${need}`);
       }
     }
     if (this.approveFn && !(await this.approveFn(a))) throw new SiroError("declined", "Declined.");
@@ -142,13 +204,24 @@ export class Siro {
   }
 
   private async paidFetch(kind: "resource" | "service", what: string, url: string, init: RequestInit, network?: Net) {
-    try {
-      return await x402fetch(url, init, {
+    const once = (dayNonce: boolean) =>
+      x402fetch(url, init, {
         signer: this.account as any,
         solana: this.solana ?? undefined,
         prefer: this.prefer(network),
-        approve: (req: Requirement) => this.gate({ kind, what, usd: req.usd, network: req.chain.key, detail: `${req.chain.symbol} to ${req.payTo}` }),
+        approve: async (req: Requirement) => {
+          const onChain = await this.paidTodayOnChain(req);
+          await this.gate({ kind, what, usd: req.usd, network: req.chain.key, detail: `${req.chain.symbol} to ${req.payTo}` }, onChain === null ? 0 : this.missingFromLog(req.chain.key, onChain));
+          if (onChain !== null && dayNonce) this.planned.set(req, this.dayNonce(req, onChain));
+        },
+        nonce: (req: Requirement) => this.planned.get(req),
       });
+    try {
+      const first = await once(true);
+      // A server can hold on to a nonce it never settled (a crash between claiming and releasing it), and then the
+      // day's next nonce is refused every time. Nothing was charged; ask once more with a random nonce.
+      if (first.paid && first.res.status === 402 && this.planned.has(first.paid.req) && /nonce_used|already used/i.test(await first.res.clone().text())) return await once(false);
+      return first;
     } catch (e: any) {
       if (e instanceof SiroError) throw e;
       if (e instanceof X402Error) throw new SiroError(e.code, e.message);

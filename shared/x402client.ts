@@ -129,7 +129,7 @@ const randomNonce = (): Hex => ("0x" + [...crypto.getRandomValues(new Uint8Array
 
 /** Sign the payment for the exact amount and return the header to send: an EIP-3009 transfer on
  *  EVM chains, a partially signed USDC transfer transaction on Solana. */
-export async function signPayment(signer: Signer, req: Requirement, resource: any, solana?: SolanaPayer): Promise<{ name: string; value: string }> {
+export async function signPayment(signer: Signer, req: Requirement, resource: any, solana?: SolanaPayer, nonce?: Hex): Promise<{ name: string; value: string }> {
   if (req.chain.vm === "svm") {
     if (!solana) throw new X402Error("no_solana_wallet", "This payment is on Solana and no Solana wallet was given.");
     let transaction: string;
@@ -141,7 +141,7 @@ export async function signPayment(signer: Signer, req: Requirement, resource: an
     if (req.version === 1) return { name: "X-PAYMENT", value: b64encode(JSON.stringify({ x402Version: 1, scheme: "exact", network: req.raw.network, payload: { transaction } })) };
     return { name: "PAYMENT-SIGNATURE", value: b64encode(JSON.stringify({ x402Version: 2, resource, accepted: req.raw, payload: { transaction } })) };
   }
-  const nonce = randomNonce();
+  nonce ??= randomNonce();
   const validBefore = BigInt(Math.floor(Date.now() / 1000) + Math.min(req.maxTimeoutSeconds, 300));
   const message = { from: signer.address, to: req.payTo, value: BigInt(req.amount), validAfter: 0n, validBefore, nonce };
   let signature: Hex;
@@ -186,7 +186,7 @@ export type PaidCall = { res: Response; paid: { req: Requirement; from: string; 
 export async function x402fetch(
   url: string,
   init: RequestInit,
-  opts: { signer: Signer | (() => Promise<Signer>); solana?: SolanaPayer; prefer?: ChainKey[]; approve?: (req: Requirement) => Promise<void> | void; fetch?: typeof fetch },
+  opts: { signer: Signer | (() => Promise<Signer>); solana?: SolanaPayer; prefer?: ChainKey[]; approve?: (req: Requirement) => Promise<void> | void; nonce?: (req: Requirement) => Hex | undefined; fetch?: typeof fetch },
 ): Promise<PaidCall> {
   const f = opts.fetch ?? fetch;
   const first = await f(url, init);
@@ -201,7 +201,7 @@ export async function x402fetch(
   if (opts.approve) await opts.approve(req);
   const svm = req.chain.vm === "svm";
   const signer = svm ? null : typeof opts.signer === "function" ? await opts.signer() : opts.signer;
-  const header = await signPayment(signer!, req, quote.resource, opts.solana);
+  const header = await signPayment(signer!, req, quote.resource, opts.solana, svm ? undefined : opts.nonce?.(req));
   const headers = new Headers(init.headers);
   headers.set(header.name, header.value);
   const res = await f(url, { ...init, headers });

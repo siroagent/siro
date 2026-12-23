@@ -40,7 +40,11 @@ siro history
 
 Add `--yes` to skip the confirmation prompt (caps still apply), `--network base`, `arbitrum`, `polygon` or `solana` to pay in USDC on that network (swaps run on `robinhood` or `base`). Set `SIRO_PASSWORD` to avoid the password prompt in scripts.
 
-**Raising a cap needs the owner.** `siro limits` asks for the wallet password, typed in a terminal, before it raises a cap or turns on swaps from MCP. It does not take the password from `SIRO_PASSWORD`. Caps above the defaults are sealed with the wallet key, so a program that edits `config.json` gets the default caps back ($0.10 a payment, $1 a day, $25 a swap). Lowering a cap below the defaults needs no password. This does not protect against a program that can read your password, for example from the MCP client's config: with the password it can decrypt the key itself. Keep the balance small.
+**Raising a cap needs the owner.** `siro limits` asks for the wallet password, typed in a terminal, before it raises a cap or turns on swaps from MCP. It does not take the password from `SIRO_PASSWORD`. Caps above the defaults are sealed with the wallet key, so a program that edits `config.json` gets the default caps back ($0.10 a payment, $1 a day, $25 a swap). Lowering a cap below the defaults needs no password.
+
+**The daily cap also reads the chain.** On Robinhood Chain, Base, Arbitrum and Polygon each payment signs with the day's next numbered nonce, made from the wallet key, and the token contract remembers every nonce it settled. Before paying, Siro asks the contract how many of today's nonces are used. Payments that show there but not in `spend.jsonl` count at the full per-payment cap, so emptying or deleting the file does not give the day a fresh cap. On Solana, and when the chain cannot be reached, the count comes from the file only.
+
+This does not protect against a program that can read your password, for example from the MCP client's config: with the password it can decrypt the key itself. Keep the balance small.
 
 **$SIRO holders.** `siro holder` shows what the wallet holds on Robinhood Chain. With 1,000,000 $SIRO every Siro tool is quoted 25% lower and Siro's own data tools (gas-now, wallet-balances, token-snapshot, contract-check, new-pools, stock-tokens, prediction-markets) run free 10 times a day; with 10,000,000 it is 50% and 30. `siro call` uses both on its own: a free run while the day's allowance lasts, the holder price otherwise. `--no-free` always pays. Payments stay in USDG or USDC; $SIRO is never spent.
 
@@ -80,6 +84,6 @@ Pass `approve: (a) => boolean` to confirm each payment or swap yourself, and `le
 
 ## Files
 
-`~/.siro/keystore.json` (encrypted key), `config.json` (caps, network), `spend.jsonl` (history). Override the folder with `SIRO_HOME`, the RPCs with `SIRO_RPC_ROBINHOOD` / `SIRO_RPC_BASE`.
+`~/.siro/keystore.json` (encrypted key), `config.json` (caps, network), `spend.jsonl` (history; the daily cap also checks the chain, see above). Override the folder with `SIRO_HOME`, the RPCs with `SIRO_RPC_ROBINHOOD` / `SIRO_RPC_BASE`.
 
 Docs: https://siroagent.com/docs#cli · MIT

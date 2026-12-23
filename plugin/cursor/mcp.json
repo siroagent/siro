@@ -3,7 +3,7 @@
     "siro-catalog": { "url": "https://siroagent.com/mcp" },
     "siro": {
       "command": "npx",
-      "args": ["-y", "siroagent@0.1.11", "mcp"],
+      "args": ["-y", "siroagent@0.1.12", "mcp"],
       "env": { "SIRO_PASSWORD": "${env:SIRO_PASSWORD}" }
     }
   }
