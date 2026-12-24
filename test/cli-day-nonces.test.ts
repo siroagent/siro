@@ -20,7 +20,11 @@ const noTier = () => new Response(JSON.stringify({ siro: 0, tier: null, freeLeft
 const REQ = { chain: { key: "robinhood", vm: "evm" }, asset: USDG } as any;
 
 /** A wallet whose chain shows `n` of today's nonces as already settled. */
-function walletWithChain(n: number | "down", entries: SpendEntry[] = [], limits = {}) {
+const USDC_BASE = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+const BASE_REQ = { chain: { key: "base", vm: "evm" }, asset: USDC_BASE } as any;
+
+/** A wallet whose chain shows `n` of today's nonces as already settled (on Robinhood Chain unless `on` says otherwise). */
+function walletWithChain(n: number | "down", entries: SpendEntry[] = [], limits = {}, opts: { on?: any; chainTime?: (net: string) => Promise<number> } = {}) {
   const used = new Set<string>();
   const s: Siro = new Siro({
     privateKey: generatePrivateKey(),
@@ -30,9 +34,10 @@ function walletWithChain(n: number | "down", entries: SpendEntry[] = [], limits 
       if (n === "down") throw new Error("rpc down");
       return used.has(nonce);
     },
+    chainTime: opts.chainTime ?? (async () => Date.now()),
   });
-  if (n !== "down") for (let i = 0; i < n; i++) used.add((s as any).dayNonce(REQ, i));
-  return { s, nonce: (i: number) => (s as any).dayNonce(REQ, i) as string };
+  if (n !== "down") for (let i = 0; i < n; i++) used.add((s as any).dayNonce(opts.on ?? REQ, i));
+  return { s, used, nonce: (i: number) => (s as any).dayNonce(REQ, i) as string };
 }
 
 function serve(s: Siro, units: number) {
@@ -120,6 +125,71 @@ describe("daily cap from the chain", () => {
     expect(signed).toHaveLength(2);
     expect(signed[0]).toBe(nonce(2));
     expect(signed[1]).not.toBe(nonce(2));
+  });
+
+  it("counts payments made today on another network", async () => {
+    const { s } = walletWithChain(10, [], { perPayment: 0.1, perDay: 1 }, { on: BASE_REQ });
+    serve(s, 1000);
+    const err = await s.call("gas-now", {}, { free: false }).catch((e) => e);
+    expect(err.code).toBe("over_daily_cap");
+    expect(err.message).toContain("10 payments made today that spend.jsonl does not show");
+  });
+
+  it("refuses to pay when another network cannot be asked", async () => {
+    const used = new Set<string>();
+    const s = new Siro({
+      privateKey: generatePrivateKey(),
+      authorizationState: async (net, _t, _w, nonce) => {
+        if (net === "polygon") throw new Error("rpc down");
+        return used.has(nonce);
+      },
+      chainTime: async () => Date.now(),
+    });
+    const calls = serve(s, 1000);
+    const err = await s.call("gas-now", {}, { free: false }).catch((e) => e);
+    expect(err.code).toBe("cap_check_failed");
+    expect(err.message).toContain("Polygon");
+    expect(calls.filter((h) => h.has("payment-signature"))).toHaveLength(0);
+  });
+
+  it("takes the day from the chain, so moving the machine's clock does not start a new one", async () => {
+    const chainNow = Date.UTC(2026, 11, 24, 12);
+    const { s } = walletWithChain(0, [], { perPayment: 0.1, perDay: 1 }, { chainTime: async () => chainNow });
+    // Settle ten of the chain's day nonces, then move the machine two days ahead.
+    const used = new Set<string>();
+    for (let i = 0; i < 10; i++) used.add((s as any).dayNonce(REQ, i, "2026-12-24"));
+    (s as any).authState = async (_n: string, _t: string, _w: string, nonce: string) => used.has(nonce);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(chainNow + 2 * 86400_000);
+    serve(s, 1000);
+    const err = await s.call("gas-now", {}, { free: false }).catch((e) => e);
+    vi.useRealTimers();
+    expect(err.code).toBe("over_daily_cap");
+  });
+
+  it("names the day in UTC, whatever the time zone", () => {
+    const { s } = walletWithChain(0);
+    const tz = process.env.TZ;
+    const at = Date.UTC(2026, 11, 24, 23, 30);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(at);
+    process.env.TZ = "Pacific/Kiritimati";
+    const east = (s as any).dayNonce(REQ, 0);
+    process.env.TZ = "America/Los_Angeles";
+    const west = (s as any).dayNonce(REQ, 0);
+    process.env.TZ = tz;
+    vi.useRealTimers();
+    expect(east).toBe(west);
+    expect(east).toBe((s as any).dayNonce(REQ, 0, "2026-12-24"));
+  });
+
+  it("refuses to pay when the chain's time cannot be read", async () => {
+    const { s } = walletWithChain(0, [], {}, { chainTime: async () => { throw new Error("no block"); } });
+    const calls = serve(s, 1000);
+    const err = await s.call("gas-now", {}, { free: false }).catch((e) => e);
+    expect(err.code).toBe("cap_check_failed");
+    expect(err.message).toContain("today's date");
+    expect(calls.filter((h) => h.has("payment-signature"))).toHaveLength(0);
   });
 
   it("another key gives other nonces", () => {
