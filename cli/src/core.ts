@@ -11,7 +11,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { arbitrum, base, polygon, robinhood } from "viem/chains";
 import { TOKENS, executeSwap, quoteSwap, resolveToken, type Net as SwapNet, type SwapQuote, type Token } from "../../shared/swap";
 import { latestBlockhash, solanaBalances, solanaKeyFromEvm, type SolanaPayer } from "../../shared/solana";
-import { CHAIN_KEYS, PAY_CHAINS, x402fetch, X402Error, type ChainKey, type Requirement } from "../../shared/x402client";
+import { CHAIN_KEYS, EVM_CHAINS, PAY_CHAINS, x402fetch, X402Error, type ChainKey, type Requirement } from "../../shared/x402client";
 import { FREE_TOOLS, PASS_MAX_SECONDS, passMessage } from "../../shared/holder";
 
 /** A payment network. Swaps run on Robinhood Chain and Base only. */
@@ -44,6 +44,8 @@ export type SiroOptions = {
   approve?: (a: Approval) => boolean | Promise<boolean>;
   /** Testing hook: answers EIP-3009 authorizationState instead of the chain. */
   authorizationState?: (net: Net, token: Hex, authorizer: Hex, nonce: Hex) => Promise<boolean>;
+  /** Testing hook: the latest block time in ms, instead of asking the chain. */
+  chainTime?: (net: Net) => Promise<number>;
   /** RPC URLs per network. Solana defaults to `${baseUrl}/api/solana`. */
   rpc?: Partial<Record<Net, string>>;
 };
@@ -72,6 +74,11 @@ const CAP_RPCS: Record<EvmNet, string[]> = {
   arbitrum: [arbitrum.rpcUrls.default.http[0], "https://arbitrum-one-rpc.publicnode.com", "https://arbitrum.drpc.org"],
   polygon: [polygon.rpcUrls.default.http[0], "https://polygon-bor-rpc.publicnode.com"],
 };
+/** A UTC day: its key in the payment nonces and its first millisecond. */
+const utcDay = (ms: number) => {
+  const d = new Date(ms);
+  return { key: `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`, start: Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) };
+};
 export const DEFAULT_LIMITS: Limits = { perPayment: 0.1, perDay: 1, perSwap: 25 };
 
 export class Siro {
@@ -88,6 +95,9 @@ export class Siro {
   private nonceSeed: Hex | null;
   private planned = new WeakMap<Requirement, Hex>();
   private authState?: SiroOptions["authorizationState"];
+  private chainTime?: SiroOptions["chainTime"];
+  /** The day the last cap check ran on, taken from the chain. */
+  private capDay: { key: string; start: number } | null = null;
   readonly solana: SolanaPayer | null;
   readonly solanaAddress: string | null;
 
@@ -104,6 +114,7 @@ export class Siro {
     this.rpc = o.rpc ?? {};
     this.nonceSeed = o.privateKey ? keccak256(encodePacked(["bytes32", "string"], [o.privateKey, "siro day nonces v1"])) : null;
     this.authState = o.authorizationState;
+    this.chainTime = o.chainTime;
     const sol = o.solana ?? (o.privateKey ? solanaKeyFromEvm(o.privateKey) : null);
     const solRpc = this.rpc.solana ?? `${this.baseUrl}/api/solana`;
     this.solana = sol ? { address: sol.address, sign: sol.sign, blockhash: () => latestBlockhash(solRpc) } : null;
@@ -118,13 +129,11 @@ export class Siro {
     return (this.clients[n] ??= createPublicClient({ chain: CHAINS[n], transport: http(this.rpc[n]) }) as PublicClient);
   }
 
-  /** USD spent today (local midnight) on payments, not counting swaps. */
-  spentToday(): number {
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
+  /** USD spent today (from 00:00 UTC) on payments, not counting swaps. The cap check passes the day the chain gives. */
+  spentToday(start = utcDay(Date.now()).start): number {
     return this.ledger
       .entries()
-      .filter((e) => e.kind !== "swap" && e.at >= start.getTime() && (e.payer.toLowerCase() === this.address.toLowerCase() || e.payer === this.solanaAddress))
+      .filter((e) => e.kind !== "swap" && e.at >= start && (e.payer.toLowerCase() === this.address.toLowerCase() || e.payer === this.solanaAddress))
       .reduce((a, e) => a + (typeof e.usd === "number" && e.usd > 0 ? e.usd : 0), 0);
   }
 
@@ -137,14 +146,13 @@ export class Siro {
    * The count always reads built-in public RPCs (CAP_RPCS), never SIRO_RPC_* (an address the agent could set).
    * Nonces settle in order because each payment takes the first one not yet used.
    */
-  private async paidTodayOnChain(req: Requirement): Promise<number | null> {
+  private async paidTodayOnChain(req: Requirement, day = this.capDay?.key ?? utcDay(Date.now()).key): Promise<number | null> {
     if (!this.nonceSeed || req.chain.vm === "svm") return null;
     const net = req.chain.key as EvmNet;
     const used = (i: number) => {
-      const nonce = this.dayNonce(req, i);
+      const nonce = this.dayNonce(req, i, day);
       if (this.authState) return this.authState(net, req.asset as Hex, this.address, nonce);
-      const c = (this.authClients[net] ??= createPublicClient({ chain: CHAINS[net], transport: fallback(CAP_RPCS[net].map((u) => http(u, { retryCount: 1, timeout: 8000 }))) }) as PublicClient);
-      return c.readContract({ address: req.asset as Hex, abi: AUTH_STATE_ABI, functionName: "authorizationState", args: [this.address, nonce] }) as Promise<boolean>;
+      return this.capClient(net).readContract({ address: req.asset as Hex, abi: AUTH_STATE_ABI, functionName: "authorizationState", args: [this.address, nonce] }) as Promise<boolean>;
     };
     try {
       if (!(await used(0))) return 0;
@@ -169,21 +177,52 @@ export class Siro {
     }
   }
 
-  private dayNonce(req: Requirement, i: number): Hex {
-    const d = new Date();
-    const day = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  private capClient(net: EvmNet): PublicClient {
+    return (this.authClients[net] ??= createPublicClient({ chain: CHAINS[net], transport: fallback(CAP_RPCS[net].map((u) => http(u, { retryCount: 1, timeout: 8000 }))) }) as PublicClient);
+  }
+
+  /**
+   * Today, as the chain says it: the latest block's time on that network, read from the built-in RPCs, as a UTC
+   * day. The machine's clock and time zone play no part, so changing either does not start a new day.
+   */
+  private async chainDay(net: EvmNet) {
+    try {
+      const ms = this.chainTime ? await this.chainTime(net) : Number((await this.capClient(net).getBlock({ blockTag: "latest" })).timestamp) * 1000;
+      if (!Number.isFinite(ms) || ms <= 0) throw new Error("no block time");
+      return utcDay(ms);
+    } catch (e: any) {
+      throw new SiroError("cap_check_failed", `Could not read today's date from ${CHAINS[net].name} (${e?.shortMessage ?? e?.message ?? "no answer"}), so the daily cap cannot be checked. Nothing was paid. Try again in a moment.`);
+    }
+  }
+
+  /**
+   * The daily-cap count across every EVM network, not only the one being paid on: payments the chain shows today
+   * that spend.jsonl does not, and the paying network's next nonce. Any network that does not answer stops the payment.
+   */
+  private async capCount(req: Requirement): Promise<{ missing: number; next: number | null } | null> {
+    if (!this.nonceSeed) return null;
+    const day = (this.capDay = await this.chainDay(req.chain.vm === "evm" ? (req.chain.key as EvmNet) : "robinhood"));
+    const counts = await Promise.all(EVM_CHAINS.map((c) => this.paidTodayOnChain(c.key === req.chain.key ? req : ({ chain: c, asset: c.stable } as Requirement), day.key)));
+    let missing = 0;
+    let next: number | null = null;
+    EVM_CHAINS.forEach((c, i) => {
+      missing += this.missingFromLog(c.key, counts[i] ?? 0, day.start);
+      if (c.key === req.chain.key) next = counts[i];
+    });
+    return { missing, next };
+  }
+
+  private dayNonce(req: Requirement, i: number, day = this.capDay?.key ?? utcDay(Date.now()).key): Hex {
     return keccak256(encodePacked(["bytes32", "string"], [this.nonceSeed!, `${req.chain.key}|${req.asset.toLowerCase()}|${day}|${i}`]));
   }
 
   /** Payments the chain shows for today on this network that spend.jsonl does not. */
-  private missingFromLog(net: Net, onChain: number): number {
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    const logged = this.ledger.entries().filter((e) => e.kind !== "swap" && e.network === net && e.at >= start.getTime() && e.payer.toLowerCase() === this.address.toLowerCase()).length;
+  private missingFromLog(net: Net, onChain: number, start: number): number {
+    const logged = this.ledger.entries().filter((e) => e.kind !== "swap" && e.network === net && e.at >= start && e.payer.toLowerCase() === this.address.toLowerCase()).length;
     return Math.max(0, onChain - logged);
   }
 
-  private async gate(a: Approval, missing = 0) {
+  private async gate(a: Approval, missing = 0, start?: number) {
     if (a.kind === "swap") {
       if (a.usd > this.limits.perSwap) throw new SiroError("over_swap_cap", `$${a.usd.toFixed(2)} is above the per-swap cap of $${this.limits.perSwap}.`);
     } else {
@@ -193,7 +232,7 @@ export class Siro {
         throw new SiroError("over_payment_cap", `$${a.usd} is above the per-payment cap of $${this.limits.perPayment}. To allow it, the wallet owner can run: siro limits --per-payment ${a.usd}${day}`);
       }
       // A payment the log lost counts at the full per-payment cap: its amount is unknown, so assume the most it could have been.
-      const spent = this.spentToday() + missing * this.limits.perPayment;
+      const spent = this.spentToday(start) + missing * this.limits.perPayment;
       if (spent + a.usd > this.limits.perDay + 1e-9) {
         const need = Math.ceil(spent + a.usd);
         const lost = missing ? `, counting ${missing} payment${missing > 1 ? "s" : ""} made today that spend.jsonl does not show at the per-payment cap` : "";
@@ -222,9 +261,9 @@ export class Siro {
         solana: this.solana ?? undefined,
         prefer: this.prefer(network),
         approve: async (req: Requirement) => {
-          const onChain = await this.paidTodayOnChain(req);
-          await this.gate({ kind, what, usd: req.usd, network: req.chain.key, detail: `${req.chain.symbol} to ${req.payTo}` }, onChain === null ? 0 : this.missingFromLog(req.chain.key, onChain));
-          if (onChain !== null && dayNonce) this.planned.set(req, this.dayNonce(req, onChain));
+          const count = await this.capCount(req);
+          await this.gate({ kind, what, usd: req.usd, network: req.chain.key, detail: `${req.chain.symbol} to ${req.payTo}` }, count?.missing ?? 0, count ? this.capDay!.start : undefined);
+          if (count?.next != null && dayNonce) this.planned.set(req, this.dayNonce(req, count.next));
         },
         nonce: (req: Requirement) => this.planned.get(req),
       });
