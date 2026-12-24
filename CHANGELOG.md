@@ -4,6 +4,7 @@ Dates are UTC.
 
 ## 2026-12-23
 
+- CLI 0.1.13: the daily-cap count from the chain now fails closed. If the token contract cannot be asked how many of today's payments are used, the CLI, its MCP server and the SDK refuse to pay (`cap_check_failed`) instead of counting from `~/.siro/spend.jsonl`. The count always reads public RPCs built into the CLI, each chain with fallbacks, so pointing `SIRO_RPC_ROBINHOOD`, `SIRO_RPC_BASE`, `SIRO_RPC_ARBITRUM` or `SIRO_RPC_POLYGON` at a dead or fake address no longer weakens it; those variables still apply to everything else. Solana keeps counting from the file only, as before: a program that can delete the file can start the day over on Solana, so keep a Solana balance small or empty if that matters. A wallet passed to the SDK as an account without its key also still counts from its ledger.
 - CLI 0.1.12: deleting or emptying `~/.siro/spend.jsonl` no longer resets the daily cap for a new `siro pay` or `siro call`. On Robinhood Chain, Base, Arbitrum and Polygon each payment now signs with the day's next numbered nonce, made from the wallet key, and Siro asks the token contract how many of them are used before it pays. Payments the chain shows that the file does not count at the full per-payment cap. A running `siro mcp` already kept its own count. On Solana, and when the chain cannot be reached, the count still comes from the file.
 
 ## 2026-12-22

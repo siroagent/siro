@@ -35,7 +35,7 @@ function mockFetch(handler: (url: string, init: RequestInit | undefined, calls: 
 }
 
 const wallet = (entries: SpendEntry[] = [], limits = {}) =>
-  new Siro({ privateKey: generatePrivateKey(), limits, ledger: { entries: () => entries, record: (e) => void entries.push(e) } });
+  new Siro({ privateKey: generatePrivateKey(), limits, ledger: { entries: () => entries, record: (e) => void entries.push(e) }, authorizationState: async () => false });
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -94,7 +94,7 @@ describe("paying", () => {
 
   it("lets the approve hook decline before signing", async () => {
     const calls = mockFetch(() => quote(1000));
-    const s = new Siro({ privateKey: generatePrivateKey(), approve: () => false });
+    const s = new Siro({ privateKey: generatePrivateKey(), approve: () => false, authorizationState: async () => false });
     const err = await s.call("claude-haiku-4-5", { prompt: "hi" }).catch((e) => e);
     expect(err.code).toBe("declined");
     expect(calls.some((c) => c.headers.has("payment-signature"))).toBe(false);
