@@ -6,7 +6,7 @@
 // Every payment is checked against per-payment and daily caps before anything is signed;
 // swaps are checked against a per-swap cap. Nothing is ever sent to Siro but the signed
 // payment header the x402 protocol requires.
-import { createPublicClient, createWalletClient, encodePacked, erc20Abi, formatUnits, http, keccak256, type Hex, type LocalAccount, type PublicClient } from "viem";
+import { createPublicClient, createWalletClient, encodePacked, erc20Abi, fallback, formatUnits, http, keccak256, type Hex, type LocalAccount, type PublicClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { arbitrum, base, polygon, robinhood } from "viem/chains";
 import { TOKENS, executeSwap, quoteSwap, resolveToken, type Net as SwapNet, type SwapQuote, type Token } from "../../shared/swap";
@@ -65,6 +65,13 @@ export type OnChainCheck = { chain: string; token: string; used: boolean; usable
 const AUTH_STATE_ABI = [{ type: "function", name: "authorizationState", stateMutability: "view", inputs: [{ name: "authorizer", type: "address" }, { name: "nonce", type: "bytes32" }], outputs: [{ type: "bool" }] }] as const;
 
 const CHAINS = { robinhood, base, arbitrum, polygon } as const;
+/** Public RPCs the daily-cap count reads, tried in order. Built in on purpose: SIRO_RPC_* never applies to it. */
+const CAP_RPCS: Record<EvmNet, string[]> = {
+  robinhood: ["https://robinhood.drpc.org", robinhood.rpcUrls.default.http[0]],
+  base: [base.rpcUrls.default.http[0], "https://base-rpc.publicnode.com", "https://base.drpc.org"],
+  arbitrum: [arbitrum.rpcUrls.default.http[0], "https://arbitrum-one-rpc.publicnode.com", "https://arbitrum.drpc.org"],
+  polygon: [polygon.rpcUrls.default.http[0], "https://polygon-bor-rpc.publicnode.com"],
+};
 export const DEFAULT_LIMITS: Limits = { perPayment: 0.1, perDay: 1, perSwap: 25 };
 
 export class Siro {
@@ -125,7 +132,9 @@ export class Siro {
    * EVM payments sign with nonces counted from 0 each day, derived from the key so only this wallet can
    * reproduce them. The token contract remembers every nonce it settled, so the chain says how many payments
    * this wallet made today on that token, whatever spend.jsonl says. Returns that count, which is also the
-   * next nonce to use, or null when the chain cannot be asked (an account without a key, Solana, an RPC error).
+   * next nonce to use. Returns null only where there is no chain count to take: an account given without its
+   * key, or Solana. When the chain cannot be asked, it throws and nothing is paid.
+   * The count always reads built-in public RPCs (CAP_RPCS), never SIRO_RPC_* (an address the agent could set).
    * Nonces settle in order because each payment takes the first one not yet used.
    */
   private async paidTodayOnChain(req: Requirement): Promise<number | null> {
@@ -134,7 +143,7 @@ export class Siro {
     const used = (i: number) => {
       const nonce = this.dayNonce(req, i);
       if (this.authState) return this.authState(net, req.asset as Hex, this.address, nonce);
-      const c = (this.authClients[net] ??= createPublicClient({ chain: CHAINS[net], transport: http(this.rpc[net], { retryCount: 1, timeout: 8000 }) }) as PublicClient);
+      const c = (this.authClients[net] ??= createPublicClient({ chain: CHAINS[net], transport: fallback(CAP_RPCS[net].map((u) => http(u, { retryCount: 1, timeout: 8000 }))) }) as PublicClient);
       return c.readContract({ address: req.asset as Hex, abi: AUTH_STATE_ABI, functionName: "authorizationState", args: [this.address, nonce] }) as Promise<boolean>;
     };
     try {
@@ -152,8 +161,11 @@ export class Siro {
         else hi = m;
       }
       return hi;
-    } catch {
-      return null;
+    } catch (e: any) {
+      throw new SiroError(
+        "cap_check_failed",
+        `Could not read today's payments from ${req.chain.name} (${e?.shortMessage ?? e?.message ?? "no answer"}), so the daily cap cannot be checked. Nothing was paid. Try again in a moment, or pay on another network with --network.`,
+      );
     }
   }
 

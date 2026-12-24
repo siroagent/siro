@@ -81,11 +81,26 @@ describe("daily cap from the chain", () => {
     expect(await (s as any).paidTodayOnChain({ ...REQ, chain: { key: "robinhood", vm: "evm" } })).toBe(37);
   });
 
-  it("falls back to the log and a random nonce when the chain cannot be asked", async () => {
-    const { s, nonce } = walletWithChain("down");
+  it("refuses to pay when the chain cannot be asked", async () => {
+    const { s } = walletWithChain("down");
     const calls = serve(s, 1000);
-    await s.call("gas-now", {}, { free: false });
-    expect(signedNonce(calls[1])).not.toBe(nonce(0));
+    const err = await s.call("gas-now", {}, { free: false }).catch((e) => e);
+    expect(err.code).toBe("cap_check_failed");
+    expect(err.message).toContain("Nothing was paid");
+    expect(calls.filter((h) => h.has("payment-signature"))).toHaveLength(0);
+  });
+
+  it("reads the count from the built-in RPCs, not from SIRO_RPC_*", async () => {
+    const s = new Siro({ privateKey: generatePrivateKey(), rpc: { robinhood: "http://127.0.0.1:9" } });
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      urls.push(String(input));
+      const body = JSON.parse(String(init?.body));
+      return new Response(JSON.stringify({ jsonrpc: "2.0", id: body.id, result: "0x" + "0".repeat(64) }), { status: 200, headers: { "content-type": "application/json" } });
+    });
+    expect(await (s as any).paidTodayOnChain(REQ)).toBe(0);
+    expect(urls.length).toBeGreaterThan(0);
+    expect(urls.some((u) => u.includes("127.0.0.1"))).toBe(false);
   });
 
   it("asks again with a random nonce when the server says the day's nonce is already used", async () => {

@@ -42,7 +42,7 @@ Add `--yes` to skip the confirmation prompt (caps still apply), `--network base`
 
 **Raising a cap needs the owner.** `siro limits` asks for the wallet password, typed in a terminal, before it raises a cap or turns on swaps from MCP. It does not take the password from `SIRO_PASSWORD`. Caps above the defaults are sealed with the wallet key, so a program that edits `config.json` gets the default caps back ($0.10 a payment, $1 a day, $25 a swap). Lowering a cap below the defaults needs no password.
 
-**The daily cap also reads the chain.** On Robinhood Chain, Base, Arbitrum and Polygon each payment signs with the day's next numbered nonce, made from the wallet key, and the token contract remembers every nonce it settled. Before paying, Siro asks the contract how many of today's nonces are used. Payments that show there but not in `spend.jsonl` count at the full per-payment cap, so emptying or deleting the file does not give the day a fresh cap. On Solana, and when the chain cannot be reached, the count comes from the file only.
+**The daily cap also reads the chain.** On Robinhood Chain, Base, Arbitrum and Polygon each payment signs with the day's next numbered nonce, made from the wallet key, and the token contract remembers every nonce it settled. Before paying, Siro asks the contract how many of today's nonces are used. Payments that show there but not in `spend.jsonl` count at the full per-payment cap, so emptying or deleting the file does not give the day a fresh cap. If the chain does not answer, Siro does not pay and says so; it never falls back to the file. The count always reads public RPCs built into the CLI (with fallbacks): `SIRO_RPC_*` does not change it. On Solana the count still comes from the file only, so a program that can delete the file can start the day over there; keep a Solana balance small or empty if that matters to you.
 
 This does not protect against a program that can read your password, for example from the MCP client's config: with the password it can decrypt the key itself. Keep the balance small.
 
@@ -84,6 +84,6 @@ Pass `approve: (a) => boolean` to confirm each payment or swap yourself, and `le
 
 ## Files
 
-`~/.siro/keystore.json` (encrypted key), `config.json` (caps, network), `spend.jsonl` (history; the daily cap also checks the chain, see above). Override the folder with `SIRO_HOME`, the RPCs with `SIRO_RPC_ROBINHOOD` / `SIRO_RPC_BASE`.
+`~/.siro/keystore.json` (encrypted key), `config.json` (caps, network), `spend.jsonl` (history; the daily cap also checks the chain, see above). Override the folder with `SIRO_HOME`, the RPCs with `SIRO_RPC_ROBINHOOD` / `SIRO_RPC_BASE` (not used for the daily-cap count).
 
 Docs: https://siroagent.com/docs#cli · MIT
