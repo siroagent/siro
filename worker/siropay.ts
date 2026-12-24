@@ -11,6 +11,7 @@ import {
   MAX_TOOL_USD,
   NETWORK,
   QUOTE_SECONDS,
+  LATE_SECONDS,
   RETRY_SECONDS,
   SCHEME,
   SIRO_TOKEN,
@@ -48,7 +49,7 @@ export async function samplePrice(env: Env) {
     env.DB.prepare("INSERT OR REPLACE INTO siro_price (at, siro_usd, eth_usd, depth_usd) VALUES (?1, ?2, ?3, ?4)").bind(now, p.siroUsd, p.ethUsd, p.depthUsd),
     env.DB.prepare("DELETE FROM siro_price WHERE at < ?1").bind(now - 4 * WINDOW_SECONDS),
     // A quote nobody burned for is dropped an hour after it expired; one with a burn stays for its retry window.
-    env.DB.prepare("DELETE FROM burn_quotes WHERE state = 'open' AND tx IS NULL AND expires < ?1").bind(now - 3600),
+    env.DB.prepare("DELETE FROM burn_quotes WHERE state = 'open' AND tx IS NULL AND expires < ?1").bind(now - RETRY_SECONDS),
   ]);
 }
 
@@ -180,7 +181,7 @@ export async function checkBurn(env: Env, r: Resource, proof: BurnProof): Promis
   const block = await c.getBlock({ blockNumber: receipt.blockNumber }).catch(() => null);
   if (!block) return no(409, "burn_not_found", "Could not read the burn's block. Send the same header again.");
   const at = Number(block.timestamp);
-  if (at > q.expires + 30) return no(402, "burn_late", "The burn was mined after the quote expired. It was not used; ask for a new quote next time before burning.");
+  if (at > q.expires + LATE_SECONDS) return no(402, "burn_late", "The burn was mined after the quote expired. It was not used; ask for a new quote next time before burning.");
   const signed = await c.verifyMessage({ address: from, message: burnMessage(q.id, proof.tx), signature: proof.signature as Hex }).catch(() => false);
   if (!signed) return no(403, "bad_signature", "The signature is not from the wallet that burned.");
 

@@ -2,7 +2,7 @@
 // proposes one call; the quote waits in the transcript until the visitor approves it (or autopay pays
 // it within the caps set in Budget), and this browser signs with the Budget's key or a connected wallet.
 import { byId, formatPrice, isPayKey, payNetworkOf } from "../../shared/catalog";
-import { agentAccount, BurnKept, callExternal, callResource, callResourceSiro, connectedWallet, doSwap, getSwapQuote, limits, network, PayError, setNetwork, type Receipt } from "../lib/pay";
+import { agentAccount, callExternal, callResource, callResourceSiro, connectedWallet, doSwap, getSwapQuote, limits, network, PayError, setNetwork, type Receipt } from "../lib/pay";
 import { md, renderResult } from "../lib/render";
 import { MARK, ballSvg, esc, mountShell, openSearch, toast } from "../shell";
 import "../styles/result.css";
@@ -360,7 +360,8 @@ const label = (p: Proposal) => (p.kind === "swap" ? "the swap" : p.name);
 function addQuote(c: Chat, p: Proposal): Msg {
   // One decision at a time: a newer quote sets the older open one aside.
   for (const old of c.msgs) {
-    if (old.quote?.state !== "open") continue;
+    // One with a sent burn stays open: it is already paid for.
+    if (old.quote?.state !== "open" || old.quote.burn) continue;
     old.quote.state = "declined";
     old.quote.why = "replaced";
     updateMsg(c, old);
@@ -411,12 +412,13 @@ async function pay(c: Chat, m: Msg, siro = false) {
   const q = m.quote;
   if (!q || q.state !== "open") return;
   if (paying) return toast("Another payment is still running. Approve this one when it finishes.");
-  if (preflight(q, env())) return updateMsg(c, m);
+  if (!(siro && q.burn) && preflight(q, env())) return updateMsg(c, m);
   // Kyber routes go stale; a quote older than this is fetched again and shown before anything is sent.
   if (q.p.kind === "swap" && (!q.sq || Date.now() - q.sq.at > 80_000)) return loadRoute(c, m, true);
   paying = { mid: m.id, chat: c.id };
   q.state = "busy";
   q.step = "pay";
+  q.siro = siro;
   q.issue = q.why = q.detail = undefined;
   updateMsg(c, m);
   // Open quotes on screen wait while this one pays, whichever chat it belongs to.
@@ -455,10 +457,14 @@ async function payResource(c: Chat, m: Msg, p: ResourceProposal) {
 /** The same call paid by burning $SIRO; a burn kept from a failed try pays the retry. */
 async function payResourceSiro(c: Chat, m: Msg, p: ResourceProposal) {
   const q = m.quote!;
-  q.siro = true;
   const out = await callResourceSiro(p.resource, p.input, p.price, {
     payer: { kind: payerKind() },
-    proof: q.burn,
+    burn: q.burn,
+    // Saved at once: a page closed after the burn still finds it.
+    kept: (b) => {
+      q.burn = b;
+      save();
+    },
     step: (s) => {
       q.step = s;
       updateMsg(c, m);
@@ -511,7 +517,14 @@ function failed(c: Chat, m: Msg, err: unknown) {
   const code = String((err as PayError)?.code ?? "");
   const msg = String((err as Error)?.message ?? "Something went wrong.");
   q.step = undefined;
-  if (err instanceof BurnKept) q.burn = err.proof;
+  if (q.burn) {
+    // The tokens are gone, so this is never "declined" or "no charge": the same burn finishes the call.
+    q.state = "open";
+    q.detail = msg;
+    updateMsg(c, m);
+    if (c === chat) say(quoteSay(m, env()));
+    return;
+  }
   if (code === "stale_quote") return void loadRoute(c, m, true);
   if (KEPT_OPEN.has(code)) {
     q.state = "open";
@@ -531,7 +544,7 @@ function failed(c: Chat, m: Msg, err: unknown) {
     addMsg(c, { role: "tool", content: `User rejected the payment for ${label(q.p)} in their wallet. Do not propose it again unless asked.` });
   } else {
     q.state = "failed";
-    q.why = code === "network_error" ? "network" : "error";
+    q.why = code === "network_error" ? "network" : q.siro && ["burn_used", "burn_expired", "burn_late", "burn_mismatch", "other_burn", "unknown_quote", "wrong_tool", "not_payer"].includes(code) ? "burn" : "error";
     q.detail = msg;
   }
   updateMsg(c, m);
@@ -540,7 +553,7 @@ function failed(c: Chat, m: Msg, err: unknown) {
 
 function decline(c: Chat, m: Msg) {
   const q = m.quote;
-  if (!q || q.state !== "open") return;
+  if (!q || q.state !== "open" || q.burn) return;
   q.state = "declined";
   q.why = "you";
   q.issue = q.detail = undefined;

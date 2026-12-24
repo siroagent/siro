@@ -1,6 +1,7 @@
 // Saved chats. They live in this browser only (localStorage "siro.chats", the same key the earlier
 // chat app used, so old conversations still open). A quote is kept as data, not markup, so an open
 // quote can still be approved after a reload.
+import type { KeptBurn } from "../lib/pay";
 import type { NetworkKey, PayNetworkKey } from "../../shared/catalog";
 import type { SwapQuote } from "../../shared/swap";
 import { uid } from "./format";
@@ -42,14 +43,14 @@ export type Quote = {
   p: Proposal;
   state: "open" | "busy" | "settled" | "declined" | "failed";
   /** While busy: what is running. */
-  step?: "route" | "pay" | "approving" | "building" | "swapping" | "quote" | "burn" | "run";
+  step?: "route" | "pay" | "approving" | "building" | "swapping" | "quote" | "burn" | "sign" | "run";
   /** Paid (or being paid) by burning $SIRO. */
   siro?: boolean;
-  /** A $SIRO burn kept from a failed try: the x-siro-burn proof that pays the retry. */
-  burn?: string;
+  /** A $SIRO burn that was sent and has not paid for a result yet: it pays the next try. */
+  burn?: KeptBurn;
   issue?: Issue;
   /** Why a quote was declined or failed. */
-  why?: "you" | "wallet" | "replaced" | "network" | "interrupted" | "no_route" | "error";
+  why?: "you" | "wallet" | "replaced" | "network" | "interrupted" | "no_route" | "burn" | "error";
   /** The server's, the service's or the wallet's own words. */
   detail?: string;
   /** price_changed: the price that was shown before the server quoted more. */
@@ -104,8 +105,9 @@ function normalize(c: any): Chat {
       const out: Msg = { ...m, id: typeof m.id === "string" ? m.id : uid() };
       // A quote saved mid-payment or mid-route: the page closed before the outcome came back.
       if (out.quote?.state === "busy")
-        out.quote =
-          out.quote.step === "route"
+        out.quote = out.quote.burn
+          ? { ...out.quote, state: "open", step: undefined }
+          : out.quote.step === "route"
             ? { ...out.quote, state: "failed", why: "no_route", detail: "This page closed before KyberSwap sent a route. Get a new quote to see one.", step: undefined }
             : { ...out.quote, state: "failed", why: "interrupted", step: undefined };
       return out;

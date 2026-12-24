@@ -341,16 +341,16 @@ export async function forgetResult(tx: string, payer: string, via: Payer) {
 
 // ---- Paying by burning $SIRO (shared/siropay.ts) ----
 
-const siroCache = new Map<string, { at: number; ok: Promise<boolean> }>();
-/** Whether the server quotes $SIRO burns to this wallet right now (/api/siro-pay, kept a minute). */
-export function siroOffered(address: string): Promise<boolean> {
+const siroCache = new Map<string, { at: number; ok: Promise<number> }>();
+/** The $SIRO price the server quotes this wallet right now, or 0 when it quotes none (/api/siro-pay, kept a minute). */
+export function siroOffered(address: string): Promise<number> {
   const k = address.toLowerCase();
   const hit = siroCache.get(k);
   if (hit && Date.now() - hit.at < 60_000) return hit.ok;
   const ok = fetch(`/api/siro-pay?payer=${k}`)
     .then((r) => (r.ok ? r.json() : null))
-    .then((j) => !!j?.payer?.offered && !!j?.price?.quoting?.priceUsd)
-    .catch(() => false);
+    .then((j) => (j?.payer?.offered && Number(j?.price?.quoting?.priceUsd)) || 0)
+    .catch(() => 0);
   siroCache.set(k, { at: Date.now(), ok });
   return ok;
 }
@@ -358,12 +358,15 @@ export function siroOffered(address: string): Promise<boolean> {
 /**
  * Calls /v1/<id> paid by burning $SIRO: asks for a $SIRO quote, checks it against this browser's own read of the
  * on-chain price and against the caps (in dollars, like any payment), burns exactly the quoted amount from the
- * paying wallet, signs the burn, and sends the proof. A failed call keeps the burn for a retry of the same tool.
+ * paying wallet, signs the burn, and sends the proof.
+ *
+ * Tokens are gone once the burn is sent, so `kept` hands the burn to the caller at that moment, before anything
+ * else can fail. Passing it back as `burn` finishes the same payment: nothing new is quoted or burned.
  */
-export async function callResourceSiro(id: string, input: unknown, priceUsd: string, opts: { payer: Payer; step?: (s: "quote" | "burn" | "run") => void; proof?: string }) {
+export type KeptBurn = { quote: string; tx: Hex; from: string; signature?: Hex };
+export async function callResourceSiro(id: string, input: unknown, priceUsd: string, opts: { payer: Payer; step?: (s: "quote" | "burn" | "sign" | "run") => void; burn?: KeptBurn; kept: (b: KeptBurn | undefined) => void }) {
   const body = JSON.stringify(input ?? {});
-  // A burn kept from a failed try pays the retry: nothing new is quoted or burned.
-  if (opts.proof) return runBurned(id, body, opts.proof, opts.step);
+  if (opts.burn) return finishBurn(id, body, opts.burn, opts);
   const from = payingAddress(opts.payer);
   if (!from) throw new PayError(opts.payer.kind === "agent" ? "no_agent_wallet" : "not_connected", opts.payer.kind === "agent" ? "Create a Budget first." : "Connect a wallet first.");
   const usd = Number(priceUsd);
@@ -390,26 +393,39 @@ export async function callResourceSiro(id: string, input: unknown, priceUsd: str
   }
   // Burned from here on: it counts against today's cap even if the call fails.
   logSpend({ at: Date.now(), usd, resource: id, network: "robinhood", tx, payer: from, via: opts.payer.kind });
-  await publicClient("robinhood").waitForTransactionReceipt({ hash: tx, timeout: 60_000 });
-  const message = burnMessage(q.quote, tx);
-  const agent = agentAccount();
-  const signature = (opts.payer.kind === "agent" && agent ? await agent.signMessage({ message }) : await connected!.provider.request({ method: "personal_sign", params: [toHex(message), from] })) as Hex;
-  return runBurned(id, body, encodeProof({ quote: q.quote, tx, signature }), opts.step);
+  const burn: KeptBurn = { quote: q.quote, tx, from };
+  opts.kept(burn);
+  return finishBurn(id, body, burn, opts);
 }
 
-/** A PayError that carries the burn proof, so the same burn can pay a retry. */
-export class BurnKept extends PayError {
-  constructor(
-    code: string,
-    message: string,
-    public proof: string,
-  ) {
-    super(code, message);
+/** Waits for a sent burn, signs it if it is not signed yet, and runs the call with it. */
+async function finishBurn(id: string, body: string, burn: KeptBurn, opts: { payer: Payer; step?: (s: "sign" | "run") => void; kept: (b: KeptBurn | undefined) => void }) {
+  if (!burn.signature) {
+    opts.step?.("sign");
+    const rc = await publicClient("robinhood")
+      .waitForTransactionReceipt({ hash: burn.tx, timeout: 60_000 })
+      .catch(() => null);
+    if (!rc) throw new PayError("burn_pending", "The burn is sent but not confirmed yet. Run it again in a minute.");
+    if (rc.status !== "success") {
+      opts.kept(undefined);
+      throw new PayError("burn_reverted", "The burn transaction failed on chain, so no $SIRO was burned.");
+    }
+    // A wallet that sped the transaction up replaced its hash.
+    const tx = rc.transactionHash;
+    if ((payingAddress(opts.payer) ?? "").toLowerCase() !== burn.from.toLowerCase()) throw new PayError("not_payer", `Switch back to the wallet that burned the $SIRO (${burn.from.slice(0, 6)}…${burn.from.slice(-4)}) to finish.`);
+    const message = burnMessage(burn.quote, tx);
+    const agent = agentAccount();
+    let signature: Hex;
+    try {
+      signature = (opts.payer.kind === "agent" && agent ? await agent.signMessage({ message }) : await connected!.provider.request({ method: "personal_sign", params: [toHex(message), burn.from] })) as Hex;
+    } catch {
+      throw new PayError("not_signed", "The $SIRO is burned, but the signature that ties it to this call is missing. It costs nothing to sign.");
+    }
+    burn = { ...burn, tx, signature };
+    opts.kept(burn);
   }
-}
-
-async function runBurned(id: string, body: string, proof: string, step?: (s: "quote" | "burn" | "run") => void) {
-  step?.("run");
+  const proof = encodeProof({ quote: burn.quote, tx: burn.tx, signature: burn.signature! });
+  opts.step?.("run");
   for (let i = 0; ; i++) {
     const res = await fetch(`/v1/${id}`, { method: "POST", headers: { "content-type": "application/json", "x-siro-burn": proof }, body });
     const out = await res.json().catch(() => ({}));
@@ -420,7 +436,8 @@ async function runBurned(id: string, body: string, proof: string, step?: (s: "qu
       continue;
     }
     const msg = out?.error?.message ?? `Request failed (${res.status}).`;
-    if (out?.burnKept) throw new BurnKept(out?.error?.code ?? "payment_failed", `${msg} Your burn is kept: try again and nothing more is burned.`, proof);
+    // These answers are final: the burn is used up or can never pay for this call.
+    if (["burn_used", "burn_expired", "burn_late", "burn_mismatch", "burn_reverted", "other_burn", "unknown_quote", "wrong_tool", "not_payer"].includes(out?.error?.code)) opts.kept(undefined);
     throw new PayError(out?.error?.code ?? "payment_failed", msg);
   }
 }
