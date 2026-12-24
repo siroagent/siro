@@ -1,6 +1,6 @@
 // Who signs: the Budget (the agent key kept in this browser, with caps) or the visitor's own wallet.
 // The choice is remembered per browser; a connected wallet is not, the wallet itself decides that.
-import { agentAccount, agentAddresses, agentSolana, connect, connectedWallet, limits, network, spentToday, type Limits, type Payer } from "../lib/pay";
+import { agentAccount, agentAddresses, agentSolana, connect, connectedWallet, limits, network, siroOffered, spentToday, type Limits, type Payer } from "../lib/pay";
 import { pickWallet } from "../lib/walletpick";
 import { EVM_PAY, type PayNetworkKey } from "../../shared/catalog";
 
@@ -62,7 +62,25 @@ export type PayEnv = {
   evm: PayNetworkKey;
   /** Id of the quote being paid right now, if any. */
   paying: string | null;
+  /** The server quotes $SIRO burns to the paying wallet right now. */
+  siro: boolean;
 };
+
+// Whether $SIRO burns are offered to an address, read in the background; onSiro redraws the quotes when it changes.
+const siroKnown = new Map<string, boolean>();
+let onSiro: () => void = () => {};
+export const whenSiroChanges = (f: () => void) => void (onSiro = f);
+function siroFor(addr: string | null): boolean {
+  if (!addr) return false;
+  const k = addr.toLowerCase();
+  siroOffered(k).then((v) => {
+    if (siroKnown.get(k) !== v) {
+      siroKnown.set(k, v);
+      onSiro();
+    }
+  });
+  return siroKnown.get(k) ?? false;
+}
 
 export function payEnv(live: PayNetworkKey[] | null, paying: string | null): PayEnv {
   const acct = agentAccount();
@@ -76,6 +94,7 @@ export function payEnv(live: PayNetworkKey[] | null, paying: string | null): Pay
     wallet: cw ? { address: cw.address, name: cw.name } : null,
     evm: (live ?? []).find((k) => (EVM_PAY as readonly string[]).includes(k)) ?? "robinhood",
     paying,
+    siro: siroFor(kind === "connected" ? (cw?.address ?? null) : (acct?.address ?? null)),
   };
 }
 

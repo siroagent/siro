@@ -36,7 +36,8 @@ const round6 = (n) => Math.round(n * 1e6) / 1e6;
 export function countable(rows, toolIds, lastId) {
   return rows.filter((r) => {
     const payer = r.payer.toLowerCase();
-    return r.id > lastId && r.status === "confirmed" && toolIds.has(r.resource) && !TEAM.includes(payer) && !FUNDED.includes(payer) && !PARTNER_TEST.includes(payer);
+    // A call paid by burning $SIRO brought no money in, so it is never revenue for the buyback.
+    return r.id > lastId && r.status === "confirmed" && r.asset !== "SIRO" && toolIds.has(r.resource) && !TEAM.includes(payer) && !FUNDED.includes(payer) && !PARTNER_TEST.includes(payer);
   });
 }
 

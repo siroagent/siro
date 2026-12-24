@@ -2,7 +2,7 @@
 // proposes one call; the quote waits in the transcript until the visitor approves it (or autopay pays
 // it within the caps set in Budget), and this browser signs with the Budget's key or a connected wallet.
 import { byId, formatPrice, isPayKey, payNetworkOf } from "../../shared/catalog";
-import { agentAccount, callExternal, callResource, connectedWallet, doSwap, getSwapQuote, limits, network, PayError, setNetwork, type Receipt } from "../lib/pay";
+import { agentAccount, BurnKept, callExternal, callResource, callResourceSiro, connectedWallet, doSwap, getSwapQuote, limits, network, PayError, setNetwork, type Receipt } from "../lib/pay";
 import { md, renderResult } from "../lib/render";
 import { MARK, ballSvg, esc, mountShell, openSearch, toast } from "../shell";
 import "../styles/result.css";
@@ -11,7 +11,7 @@ import { shut } from "./dialog";
 import { mountDrawer } from "./drawer";
 import { isoOf, uid, utcStamp } from "./format";
 import { mountInstruments } from "./instruments";
-import { connectWallet, payEnv, payerKind, setPayerKind } from "./payer";
+import { connectWallet, payEnv, payerKind, setPayerKind, whenSiroChanges } from "./payer";
 import { preflight, quoteHtml, quoteSay } from "./quote";
 import { safeFragment, safeHtml } from "./safe";
 import { loadChats, newChat, saveChats, titleFrom, type Chat, type ExternalProposal, type Msg, type Proposal, type ResourceProposal, type SwapProposal } from "./store";
@@ -79,6 +79,8 @@ let lastTop = 0;
 const instruments = mountInstruments({ onChange: refreshQuotes, paying: () => paying?.mid ?? null, toast });
 const drawer = mountDrawer({ chats: () => chats, current: () => chat, pick: openChat, fresh: () => openChat(blank()), composer: () => input });
 const env = () => payEnv(instruments.live(), paying?.mid ?? null);
+// The $SIRO button shows once the server says it quotes burns to the paying wallet.
+whenSiroChanges(() => refreshQuotes());
 const save = () => saveChats(chats);
 
 function blank(): Chat {
@@ -405,7 +407,7 @@ const guard = (shown: string) => (usd: number) => {
   return true;
 };
 
-async function pay(c: Chat, m: Msg) {
+async function pay(c: Chat, m: Msg, siro = false) {
   const q = m.quote;
   if (!q || q.state !== "open") return;
   if (paying) return toast("Another payment is still running. Approve this one when it finishes.");
@@ -422,7 +424,7 @@ async function pay(c: Chat, m: Msg) {
   if (c === chat) say(quoteSay(m, env()));
   let ok = false;
   try {
-    if (q.p.kind === "resource") await payResource(c, m, q.p);
+    if (q.p.kind === "resource") await (siro ? payResourceSiro(c, m, q.p) : payResource(c, m, q.p));
     else if (q.p.kind === "external") await payExternal(c, m, q.p);
     else await paySwap(c, m, q.p);
     ok = true;
@@ -448,6 +450,29 @@ async function payResource(c: Chat, m: Msg, p: ResourceProposal) {
   if (c === chat) say(quoteSay(m, env()));
   const { html, forAgent } = renderResult(p.resource, out.result);
   addMsg(c, { role: "tool", content: `${p.name} result:\n${forAgent}`, ui: html });
+}
+
+/** The same call paid by burning $SIRO; a burn kept from a failed try pays the retry. */
+async function payResourceSiro(c: Chat, m: Msg, p: ResourceProposal) {
+  const q = m.quote!;
+  q.siro = true;
+  const out = await callResourceSiro(p.resource, p.input, p.price, {
+    payer: { kind: payerKind() },
+    proof: q.burn,
+    step: (s) => {
+      q.step = s;
+      updateMsg(c, m);
+    },
+  });
+  q.burn = undefined;
+  q.state = "settled";
+  q.step = undefined;
+  const r = out.receipt;
+  q.receipt = { usd: r.amountUsd, network: "robinhood", tx: r.tx, asset: "SIRO", siro: r.siro };
+  updateMsg(c, m);
+  if (c === chat) say(quoteSay(m, env()));
+  const { html, forAgent } = renderResult(p.resource, out.result);
+  addMsg(c, { role: "tool", content: `${p.name} result (paid in $SIRO):\n${forAgent}`, ui: html });
 }
 
 async function payExternal(c: Chat, m: Msg, p: ExternalProposal) {
@@ -486,6 +511,7 @@ function failed(c: Chat, m: Msg, err: unknown) {
   const code = String((err as PayError)?.code ?? "");
   const msg = String((err as Error)?.message ?? "Something went wrong.");
   q.step = undefined;
+  if (err instanceof BurnKept) q.burn = err.proof;
   if (code === "stale_quote") return void loadRoute(c, m, true);
   if (KEPT_OPEN.has(code)) {
     q.state = "open";
@@ -559,6 +585,8 @@ logIn.addEventListener("click", async (e) => {
   switch (b.dataset.act) {
     case "approve":
       return void pay(c, m);
+    case "approve-siro":
+      return void pay(c, m, true);
     case "decline":
       return decline(c, m);
     case "retry":

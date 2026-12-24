@@ -33,6 +33,10 @@
     // Solana USDC payTo (base58). Empty = Solana is not offered. Offered only once its USDC token account exists.
     "SOLANA_TREASURY": "97wP7Wk3Cctbi6WAWgV29NcBpbUBc34BFYDeXmMe6LFa",
     "FACILITATOR_URL": "https://facilitator.heyelsa.build",
+    // Paying by burning $SIRO (worker/siropay.ts): "off", "team" (Siro's own wallets, for testing) or "on".
+    "SIRO_PAY": "team",
+    // USD a week Siro covers for calls paid in $SIRO, from the trading-fee share that used to buy and burn.
+    "SIRO_PAY_WEEKLY_USD": "5",
     // Public half of mcp-registry/key.pem: proves to the official MCP Registry that we own siroagent.com.
     "MCP_REGISTRY_PUBKEY": "iK6LjlXUlE1v/rR3DbsxLwVpXFeqrTMsV7rQOi+I8Cw="
   },

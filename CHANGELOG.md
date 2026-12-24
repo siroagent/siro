@@ -2,6 +2,10 @@
 
 Dates are UTC.
 
+## 2026-12-24
+
+- Paying by burning $SIRO, in testing with Siro's own wallets. Ask any tool at $0.01 or less with `x-siro-pay: siro` and `x-siro-payer: <address>`, and the 402 answer carries a $SIRO quote under `siro.burn`, next to the usual stablecoin quotes. The paying wallet sends exactly the quoted $SIRO to `0x…dEaD`, signs the burn, and repeats the call with `x-siro-burn`; Siro checks the burn on Robinhood Chain and runs the tool. Siro never holds the tokens. The price is read on-chain (the SIRO/ETH pool, ETH from the USDG/WETH pool), the quote uses the lower of the price now and its 30-minute average, and quoting pauses when the two differ by more than 15% or the pool holds under $3,000. A failed call keeps the burn for a retry of the same tool. Burns are listed at `/api/siro-pay` and in `/api/ledger` with `asset: "SIRO"`; they are not counted in stablecoin volume, `/api/stats` or the buyback, since no money comes in. Siro covers the model cost from a weekly budget. In Ask, a cheap tool shows "Pay in $SIRO" when the server offers it to your wallet, and the browser checks the quote against its own read of the price before burning.
+
 ## 2026-12-23
 
 - CLI 0.1.13: the daily-cap count from the chain now fails closed. If the token contract cannot be asked how many of today's payments are used, the CLI, its MCP server and the SDK refuse to pay (`cap_check_failed`) instead of counting from `~/.siro/spend.jsonl`. The count always reads public RPCs built into the CLI, each chain with fallbacks, so pointing `SIRO_RPC_ROBINHOOD`, `SIRO_RPC_BASE`, `SIRO_RPC_ARBITRUM` or `SIRO_RPC_POLYGON` at a dead or fake address no longer weakens it; those variables still apply to everything else. Solana keeps counting from the file only, as before: a program that can delete the file can start the day over on Solana, so keep a Solana balance small or empty if that matters. A wallet passed to the SDK as an account without its key also still counts from its ledger.

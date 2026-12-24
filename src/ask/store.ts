@@ -28,6 +28,8 @@ export type Settlement = {
   network: PayNetworkKey;
   tx: string | null;
   asset?: string;
+  /** $SIRO burned, when the call was paid that way. */
+  siro?: string;
   /** Broadcast but not confirmed when the result came back. */
   pending?: boolean;
   /** The service answered without asking for a payment. */
@@ -40,7 +42,11 @@ export type Quote = {
   p: Proposal;
   state: "open" | "busy" | "settled" | "declined" | "failed";
   /** While busy: what is running. */
-  step?: "route" | "pay" | "approving" | "building" | "swapping";
+  step?: "route" | "pay" | "approving" | "building" | "swapping" | "quote" | "burn" | "run";
+  /** Paid (or being paid) by burning $SIRO. */
+  siro?: boolean;
+  /** A $SIRO burn kept from a failed try: the x-siro-burn proof that pays the retry. */
+  burn?: string;
   issue?: Issue;
   /** Why a quote was declined or failed. */
   why?: "you" | "wallet" | "replaced" | "network" | "interrupted" | "no_route" | "error";
