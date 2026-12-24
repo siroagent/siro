@@ -1,6 +1,8 @@
 // The paid API. Every resource is POST /v1/<id>, and the data tools also take GET; without a payment it answers 402 with a quote
 // for every network it can be paid on (USDG on Robinhood Chain; USDC on Solana, Base, Arbitrum, Polygon). The work runs after the facilitator verifies the
 // signature and settles only when the work succeeded, so a failed call is never charged.
+import { overLimit } from "./ratelimit";
+import { clientIp, hashIp } from "./request";
 import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { CATEGORIES, RESOURCES, ROUTER, byId, getPayable, toUnits, type Resource } from "../shared/catalog";
@@ -351,6 +353,8 @@ async function siroOffer(c: Context<{ Bindings: Env }>, r: Resource, full: bigin
   const raw = (c.req.header("x-siro-payer") ?? "").trim();
   const payer = isAddress(raw) ? raw.toLowerCase() : null;
   const closed = await openFor(c.env, payer, Number(full) / 1e6);
+  // Each quote reads the chain and writes a row, and asking costs nothing.
+  if (!closed && (await overLimit(c.env.DB, `siroquote:${await hashIp(clientIp(c), c.env.IP_SALT)}`, 120, 3600)).limited) return { off: "rate_limited", message: "Too many $SIRO quotes from here this hour. Pay in USDG or USDC, or try again later." };
   return closed ?? (await makeQuote(c.env, r, full, payer!));
 }
 

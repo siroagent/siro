@@ -50,7 +50,7 @@
 
     <section class="tok-page__sec" aria-labelledby="use-h">
       <h2 id="use-h">What it does in the product</h2>
-      <p class="tok-page__p">A wallet that holds $SIRO is quoted a lower price for every Siro tool and runs Siro's data tools free a few times a day. The balance is read on-chain when the quote is made and again when the payment is checked, and a tier counts only $SIRO the wallet also held 24 hours earlier. No sign-up, nothing locked, and tools are still paid in USDG or USDC.</p>
+      <p class="tok-page__p">A wallet that holds $SIRO is quoted a lower price for every Siro tool and runs Siro's data tools free a few times a day. The balance is read on-chain when the quote is made and again when the payment is checked, and a tier counts only $SIRO the wallet also held 24 hours earlier. No sign-up and nothing locked. Tools are paid in USDG or USDC, and those at $0.01 or less can also be paid by <a href="/docs#pay-siro">burning $SIRO</a>, at the full price.</p>
       <div class="hold__body">
         <table class="table hold__tiers">
           <caption class="sr">$SIRO holder tiers</caption>
@@ -113,6 +113,7 @@ curl https://siroagent.com/api/burns</code></pre>
           <tr><td><time datetime="2026-11-30">30 Nov 2026</time></td><td><p>Siro ran its own Contract Check on $SIRO: no owner function, no proxy.</p></td></tr>
           <tr><td><time datetime="2026-12-01">1 Dec 2026</time></td><td><p>This page, and the official links in <span class="mono">/.well-known/siro-token.json</span>.</p></td></tr>
           <tr><td><time datetime="2026-12-05">5 Dec 2026</time></td><td><p>Weekly buyback, burn and usage rebate, counted from 4 December, with every run at <span class="mono">GET /api/burns</span>.</p></td></tr>
+          <tr><td><time datetime="2026-12-24">24 Dec 2026</time></td><td><p>Tools at $0.01 or less can be paid by <a href="/docs#pay-siro">burning $SIRO</a>, in Ask or over HTTP, with every burn at <span class="mono">GET /api/siro-pay</span>.</p></td></tr>
         </tbody>
       </table>
     </section>

@@ -32,6 +32,7 @@
           <li><a href="#quickstart">Quickstart</a></li>
           <li><a href="#x402">How x402 pays for a call</a></li>
           <li><a href="#networks">Networks and assets</a></li>
+          <li><a href="#pay-siro">Paying in $SIRO</a></li>
           <li><a href="#endpoints">Endpoints</a></li>
           <li><a href="#errors">Errors and charges</a></li>
           <li><a href="#wallet">The agent wallet</a></li>
@@ -229,6 +230,20 @@ console.log(out.result, out.receipt?.tx);</code></pre>
         <p>The 402 lists only the networks that can be paid right now, with Base first because many x402 clients take the first entry. Ask, Budget, the CLI and the SDK still pay on Robinhood Chain unless you pick another.</p>
         <p>Tools that run for minutes (video and the longer music tracks) are quoted on the EVM chains only, with a 300-second window. The <a href="#catalog">catalog</a> marks each one. A signed Solana transaction expires in about a minute, before a render would finish.</p>
         <p>On Solana the payment payload is <code class="inline">{ transaction }</code>: a v0 transaction with SetComputeUnitLimit, SetComputeUnitPrice, a USDC TransferChecked and a Memo, signed by you, with the quote's <code class="inline">extra.feePayer</code> as fee payer and its signature slot left empty for the facilitator. The fee payer can change from one quote to the next, so read it from each one.</p>
+      </section>
+
+      <section id="pay-siro" class="doc">
+        <h2>Paying in $SIRO</h2>
+        <p>Siro's own tools at $0.01 or less can also be paid by burning $SIRO on Robinhood Chain. In Ask, the quote shows a "Burn about N $SIRO" button. The CLI, the SDK and MCP do not offer it yet.</p>
+        <p>$SIRO has no signed-transfer function, so it cannot use the x402 flow above. Your wallet sends the burn itself and pays the gas, so keep a little ETH there. The burn is permanent: nobody receives the tokens, Siro included.</p>
+        <ol>
+          <li>Send the call with <code class="inline">x-siro-pay: siro</code> and <code class="inline">x-siro-payer: 0x…</code>. The 402 carries a quote in <code class="inline">siro.burn</code>, next to the usual ones.</li>
+          <li>From that wallet, transfer exactly <code class="inline">amount</code> of $SIRO to the dead address in <code class="inline">to</code> (0x0000…dEaD) within two minutes. The last digits identify your quote, so do not round it.</li>
+          <li>Sign this text with the same wallet: <code class="inline">Siro: pay with this $SIRO burn</code>, then <code class="inline">quote: &lt;quote&gt;</code> and <code class="inline">tx: &lt;hash, lower case&gt;</code>, each on its own line.</li>
+          <li>Repeat the call with <code class="inline">x-siro-burn</code>: base64 of <code class="inline">{ quote, tx, signature }</code>.</li>
+        </ol>
+        <p>The price is the lower of the on-chain price now and its 30-minute average. Quoting pauses when the two differ by more than 15% or the pool holds under $3,000. If the tool fails, the burn is kept: send the same call with the same header within 24 hours and nothing more is burned. One burn pays for one call.</p>
+        <p>One wallet can pay up to $1 a day this way. Siro covers what the tools cost to run from a budget of $5 a week for everyone together. When it is used up, $SIRO quotes stop until Monday 00:00 UTC; USDG and USDC keep working. The budget left, the price and the latest burns are at <a href="/api/siro-pay"><code class="inline">/api/siro-pay</code></a>. These burns are separate from the weekly buyback and do not count as revenue.</p>
       </section>
 
       <section id="endpoints" class="doc" data-check="stats">
