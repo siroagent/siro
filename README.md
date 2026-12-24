@@ -21,7 +21,8 @@ Every Siro tool answers an unpaid call with an HTTP 402 quote: the amount, the n
 - **Where the models run**: Siro does not host models. 30 tools run on [Replicate](https://replicate.com), 15 on [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/), 5 (Claude and Gemini text) go to their makers through [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/), and 22 are Siro's own tools over chain, web and market data. Siro adds the quote, the payment, the caps, the receipt and the routing.
 - **Three ways in**: plain HTTP (contract at [`/openapi.json`](https://siroagent.com/openapi.json)), the `siro` CLI and SDK, or MCP (local through the CLI, remote at `/mcp`), with a plugin for Claude Code, Cursor and Codex.
 - **Sell a tool**: list your own HTTPS API; buyers pay your address directly over x402 and Siro takes no cut.
-- **$SIRO holder pricing**: a paying wallet holding 1,000,000 $SIRO on Robinhood Chain is quoted 25% less and gets 10 free runs a day of Siro's data tools; 10,000,000 gets 50% and 30. Payments stay in stablecoins; $SIRO is never spent.
+- **$SIRO holder pricing**: a paying wallet holding 1,000,000 $SIRO on Robinhood Chain is quoted 25% less and gets 10 free runs a day of Siro's data tools; 10,000,000 gets 50% and 30.
+- **Paying in $SIRO**: tools at $0.01 or less can be paid by burning $SIRO from your own wallet, in Ask or over HTTP. [How it works](https://siroagent.com/docs#pay-siro).
 
 ## Status
 

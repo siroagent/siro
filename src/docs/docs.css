@@ -200,14 +200,16 @@
   overflow-wrap: break-word;
 }
 /* Inline code stays whole: a header or a flag split at its hyphen reads as two words. The long
-   samples live in code boxes, so the widest span left fits a 360px phone; narrower screens may break. */
+   samples live in code boxes. On small screens a span wider than the column wraps inside itself. */
 .doc code.inline {
   white-space: nowrap;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
-@media (max-width: 359px) {
+@media (max-width: 700px) {
   .doc code.inline {
+    display: inline-block;
+    max-width: 100%;
     white-space: normal;
   }
 }

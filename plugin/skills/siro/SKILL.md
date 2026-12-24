@@ -55,6 +55,6 @@ Without any server, `npx -y siroagent@0.1.14 resources <words>` still lists tool
 
 ## $SIRO holders
 
-A wallet holding 1,000,000 $SIRO on Robinhood Chain is quoted 25% less on every Siro tool, and 10,000,000 gives 50%. Holders also get free daily runs of Siro's seven data tools. `siro_holder` shows what applies. Payments stay in USDG or USDC; $SIRO is never spent.
+A wallet holding 1,000,000 $SIRO on Robinhood Chain is quoted 25% less on every Siro tool, and 10,000,000 gives 50%. Holders also get free daily runs of Siro's seven data tools. `siro_holder` shows what applies. The wallet described here pays in USDG or USDC and never spends $SIRO.
 
 Docs: https://siroagent.com/docs
