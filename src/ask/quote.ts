@@ -37,7 +37,7 @@ export function quoteHtml(m: Msg, env: PayEnv): string {
     ${top(q, m.id)}
     ${body(q)}
     <div class="quote__foot">
-      ${q.state === "open" || q.state === "busy" ? `<p class="quote__net">${esc(route(q, env))}</p>` : ""}
+      ${q.state === "open" || q.state === "busy" ? `<p class="quote__net">${esc(q.burn || (q.siro && q.state === "busy") ? "Paid by burning $SIRO on Robinhood Chain." : route(q, env))}</p>` : ""}
       <div class="quote__status" id="qs-${m.id}" tabindex="-1">${status(q, env, m.id)}</div>
       ${keys(q, env, m.id)}
     </div>
@@ -151,6 +151,7 @@ function status(q: Quote, env: PayEnv, id: string): string {
 }
 
 function openStatus(q: Quote, env: PayEnv, id: string) {
+  if (q.burn) return lamp("awaiting", "Your $SIRO is burned and waits for its result.") + note("Finish with this burn within 24 hours. Nothing more is burned.") + (q.detail ? note(q.detail) : "");
   const issue = issueOf(q, env);
   if (issue) return issueStatus(issue, q, env, id);
   let html: string;
@@ -166,7 +167,7 @@ function openStatus(q: Quote, env: PayEnv, id: string) {
     html = lamp("settled", `Within your caps: ${money(usd)} of ${money(l.perPayment)} a call, ${money(env.spent + usd)} of ${money(l.perDay)} today.`);
   }
   if (q.detail) html += note(q.detail);
-  if (q.burn) html += note("Your $SIRO burn from the failed try is kept for this tool. Run it again and nothing more is burned.");
+  if (siroCost(q, env)) html += note("Paying in $SIRO burns the tokens for good. Nobody receives them.");
   if (q.manual) html += note("Autopay pays one quote per message you send, so this one waits for you.");
   if (env.paying && env.paying !== id) html += note("Another payment is running. Approve this one when it finishes.");
   return html;
@@ -252,7 +253,8 @@ function busyText(q: Quote, env: PayEnv) {
   }
   if (p.kind === "swap") return "Sending the swap.";
   if (q.step === "quote") return "Getting a $SIRO quote and checking its price against the chain.";
-  if (q.step === "burn") return wallet ? "Confirm the $SIRO burn in your wallet, then sign it." : "Burning the quoted $SIRO from your Budget.";
+  if (q.step === "burn") return wallet ? "Confirm the $SIRO burn in your wallet. It asks once more after that, for a free signature." : "Burning the quoted $SIRO from your Budget.";
+  if (q.step === "sign") return wallet ? "Burn sent. Sign the message in your wallet to run the call; signing costs nothing." : "Burn sent. Waiting for it to confirm.";
   if (q.step === "run" || q.siro) return `Burned. Running ${p.name}.`;
   if (wallet) return "Sign the payment in your wallet. It settles only when the result comes back.";
   if (p.kind === "external") return "Paying the service and waiting for its answer.";
@@ -291,17 +293,27 @@ function failedStatus(q: Quote) {
   }
   if (q.why === "network") return lamp("refused", "No result came back: the connection dropped.") + note("If a payment settled anyway, Activity lists it with its transaction hash.");
   if (q.why === "interrupted") return lamp("refused", "This page closed while the payment ran.") + note("If it settled, Activity lists it with its transaction hash. Check before you try again.");
+  if (q.why === "burn") return lamp("refused", "This burn did not pay for the call.") + detail;
   return lamp("refused", "No result, no charge. Nothing was settled.") + detail;
+}
+
+/** About how many $SIRO this call burns, or "" when it cannot be paid that way: cheap Siro tools only, when the server quotes this wallet. */
+function siroCost(q: Quote, env: PayEnv): string {
+  const p = q.p;
+  const r = p.kind === "resource" ? byId(p.resource) : null;
+  if (!env.siro || p.kind !== "resource" || !r || r.id === ROUTER.id || r.slow || Number(p.price) > MAX_TOOL_USD) return "";
+  return (Number(p.price) / env.siro).toLocaleString("en-US", { maximumSignificantDigits: 3 });
 }
 
 function keys(q: Quote, env: PayEnv, id: string) {
   if (q.state === "open") {
     const stop = blocks(issueOf(q, env)) || (env.paying !== null && env.paying !== id);
     const label = q.p.kind === "swap" ? "Approve and swap" : Number.isFinite(Number(q.p.price)) ? `Approve and pay ${formatPrice(q.p.price)}` : "Approve and pay";
-    const p = q.p;
-    const r = p.kind === "resource" ? byId(p.resource) : null;
-    // Cheap Siro tools can also be paid by burning $SIRO, when the server offers it to this wallet.
-    const siro = r && p.kind === "resource" && r.id !== ROUTER.id && !r.slow && Number(p.price) <= MAX_TOOL_USD && (env.siro || !!q.burn) ? `<button class="key" type="button" data-act="approve-siro" data-mid="${id}"${stop ? " disabled" : ""}>${q.burn ? "Run with kept burn" : "Pay in $SIRO"}</button>` : "";
+    const n = siroCost(q, env);
+    const busy = env.paying !== null && env.paying !== id;
+    // A sent burn has to be finished, so it is the only way forward on this quote.
+    if (q.burn) return `<div class="quote__keys"><button class="key${busy ? "" : " key--ink"}" type="button" data-act="approve-siro" data-mid="${id}"${busy ? " disabled" : ""}>Finish with this burn</button></div>`;
+    const siro = n ? `<button class="key" type="button" data-act="approve-siro" data-mid="${id}"${stop ? " disabled" : ""}>Burn about ${n} $SIRO</button>` : "";
     return `<div class="quote__keys">
       <button class="key" type="button" data-act="decline" data-mid="${id}">Decline</button>
       ${siro}

@@ -22,6 +22,8 @@ export const MAX_TOOL_USD = 0.01;
 /** How long a quote waits for its burn. */
 export const QUOTE_SECONDS = 120;
 /** A burn whose call failed stays good for a retry of the same tool this long. */
+/** A burn mined this long after its quote ended still pays: a wallet prompt can sit open, and the tokens are gone either way. */
+export const LATE_SECONDS = 900;
 export const RETRY_SECONDS = 86_400;
 /** Price samples are kept per minute; the quote uses the lower of now and the average over this window. */
 export const WINDOW_SECONDS = 1800;

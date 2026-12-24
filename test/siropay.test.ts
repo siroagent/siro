@@ -5,6 +5,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { pad, toHex, verifyMessage, type Hex } from "viem";
 import {
   BURN_ADDRESS,
+  LATE_SECONDS,
   MAX_DRIFT,
   MIN_DEPTH_USD,
   MIN_SAMPLES,
@@ -47,7 +48,7 @@ vi.mock("../worker/onchain", () => ({
 }));
 vi.mock("../shared/siropay", async (orig) => ({ ...(await orig<typeof import("../shared/siropay")>()), readSiroPrice: async () => chain.price }));
 
-const { checkBurn, makeQuote, openFor, settleBurn, budget } = await import("../worker/siropay");
+const { checkBurn, makeQuote, openFor, samplePrice, settleBurn, budget } = await import("../worker/siropay");
 const { byId } = await import("../shared/catalog");
 
 const TEAM_KEY = "0x" + "11".repeat(32);
@@ -179,8 +180,25 @@ describe("quotes and burns", () => {
     chain.receipt = burnReceipt(team.address, q.amount);
     const other = privateKeyToAccount(`0x${"22".repeat(32)}`);
     expect(await checkBurn(env, gas, { quote: q.quote, tx, signature: await other.signMessage({ message: burnMessage(q.quote, tx) }) })).toMatchObject({ code: "bad_signature" });
-    chain.blockTime = BigInt(q.expires + 31);
+    chain.blockTime = BigInt(q.expires + LATE_SECONDS + 1);
     expect(await checkBurn(env, gas, await proofFor(q.quote, tx))).toMatchObject({ code: "burn_late" });
+  });
+
+  it("still takes a burn mined a little after the quote ended, since the tokens are gone either way", async () => {
+    seed(MIN_SAMPLES);
+    const q = (await makeQuote(env, gas, 1000n, team.address)) as BurnQuote;
+    chain.receipt = burnReceipt(team.address, q.amount);
+    chain.blockTime = BigInt(q.expires + LATE_SECONDS);
+    expect(await checkBurn(env, gas, await proofFor(q.quote, `0x${"ab".repeat(32)}`))).toMatchObject({ ok: true });
+  });
+
+  it("keeps an unclaimed quote for the whole retry window", async () => {
+    const at = Math.floor(Date.now() / 1000);
+    const add = (id: string, wei: string, expires: number) => db.raw.prepare("INSERT INTO burn_quotes (id, resource, payer, usd, siro_wei, price, created, expires) VALUES (?, 'gas-now', ?, 1000, ?, 0.00002, ?, ?)").run(id, team.address.toLowerCase(), wei, expires - 120, expires);
+    add("two-hours", "1", at - 7200);
+    add("two-days", "2", at - 172_800);
+    await samplePrice(env);
+    expect(db.raw.prepare("SELECT id FROM burn_quotes").all().map((r: any) => r.id)).toEqual(["two-hours"]);
   });
 
   it("refuses a quote for another tool and a cheap-tools-only miss", async () => {

@@ -62,16 +62,16 @@ export type PayEnv = {
   evm: PayNetworkKey;
   /** Id of the quote being paid right now, if any. */
   paying: string | null;
-  /** The server quotes $SIRO burns to the paying wallet right now. */
-  siro: boolean;
+  /** The $SIRO price the server quotes the paying wallet right now, 0 when it quotes none. */
+  siro: number;
 };
 
 // Whether $SIRO burns are offered to an address, read in the background; onSiro redraws the quotes when it changes.
-const siroKnown = new Map<string, boolean>();
+const siroKnown = new Map<string, number>();
 let onSiro: () => void = () => {};
 export const whenSiroChanges = (f: () => void) => void (onSiro = f);
-function siroFor(addr: string | null): boolean {
-  if (!addr) return false;
+function siroFor(addr: string | null): number {
+  if (!addr) return 0;
   const k = addr.toLowerCase();
   siroOffered(k).then((v) => {
     if (siroKnown.get(k) !== v) {
@@ -79,7 +79,7 @@ function siroFor(addr: string | null): boolean {
       onSiro();
     }
   });
-  return siroKnown.get(k) ?? false;
+  return siroKnown.get(k) ?? 0;
 }
 
 export function payEnv(live: PayNetworkKey[] | null, paying: string | null): PayEnv {
