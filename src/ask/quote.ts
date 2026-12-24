@@ -1,6 +1,7 @@
 // The quote strip: one faceplate per proposal. It is drawn from data every time, so it can change
 // in place (open, paying, settled, declined, failed) and judge itself against the live caps.
-import { CATEGORIES, NETWORKS, PAY_NETWORKS, byId, formatPrice, logoOf, type PayNetworkKey } from "../../shared/catalog";
+import { CATEGORIES, NETWORKS, PAY_NETWORKS, ROUTER, byId, formatPrice, logoOf, type PayNetworkKey } from "../../shared/catalog";
+import { MAX_TOOL_USD } from "../../shared/siropay";
 import { ownIcon } from "../../shared/icons";
 import { esc } from "../shell";
 import { assetOn, money, short, txUrl } from "./format";
@@ -165,6 +166,7 @@ function openStatus(q: Quote, env: PayEnv, id: string) {
     html = lamp("settled", `Within your caps: ${money(usd)} of ${money(l.perPayment)} a call, ${money(env.spent + usd)} of ${money(l.perDay)} today.`);
   }
   if (q.detail) html += note(q.detail);
+  if (q.burn) html += note("Your $SIRO burn from the failed try is kept for this tool. Run it again and nothing more is burned.");
   if (q.manual) html += note("Autopay pays one quote per message you send, so this one waits for you.");
   if (env.paying && env.paying !== id) html += note("Another payment is running. Approve this one when it finishes.");
   return html;
@@ -249,6 +251,9 @@ function busyText(q: Quote, env: PayEnv) {
       return wallet ? "Confirm the swap in your wallet." : "Sending the swap.";
   }
   if (p.kind === "swap") return "Sending the swap.";
+  if (q.step === "quote") return "Getting a $SIRO quote and checking its price against the chain.";
+  if (q.step === "burn") return wallet ? "Confirm the $SIRO burn in your wallet, then sign it." : "Burning the quoted $SIRO from your Budget.";
+  if (q.step === "run" || q.siro) return `Burned. Running ${p.name}.`;
   if (wallet) return "Sign the payment in your wallet. It settles only when the result comes back.";
   if (p.kind === "external") return "Paying the service and waiting for its answer.";
   return byId(p.resource)?.slow
@@ -266,6 +271,7 @@ function settledStatus(q: Quote) {
     const what = sq ? `${sq.amountIn} ${sq.tokenIn.symbol} for at least ${r.min ? Number(r.min).toLocaleString("en-US", { maximumSignificantDigits: 6 }) : sq.amountOut} ${sq.tokenOut.symbol} on ${where}.` : `On ${where}.`;
     return lamp("settled", "Swapped") + note(what) + tx;
   }
+  if (r.asset === "SIRO") return lamp("settled", "Paid by burning $SIRO") + note(`${r.siro ? `${Number(r.siro).toLocaleString("en-US", { maximumFractionDigits: 2 })} $SIRO` : "$SIRO"} burned for a ${r.usd !== null ? money(r.usd) : ""} call on ${where}.`) + tx;
   const amount = `${r.usd !== null ? money(r.usd) : ""} ${r.asset ?? PAY_NETWORKS[r.network]?.asset ?? ""} on ${where}.`.trim();
   if (r.pending) return lamp("awaiting", "Pending") + note(`${amount} Sent to the chain, not confirmed yet. The result is below.`) + tx;
   return lamp("settled", "Settled") + note(amount) + (tx || note("The service sent no transaction hash."));
@@ -292,8 +298,13 @@ function keys(q: Quote, env: PayEnv, id: string) {
   if (q.state === "open") {
     const stop = blocks(issueOf(q, env)) || (env.paying !== null && env.paying !== id);
     const label = q.p.kind === "swap" ? "Approve and swap" : Number.isFinite(Number(q.p.price)) ? `Approve and pay ${formatPrice(q.p.price)}` : "Approve and pay";
+    const p = q.p;
+    const r = p.kind === "resource" ? byId(p.resource) : null;
+    // Cheap Siro tools can also be paid by burning $SIRO, when the server offers it to this wallet.
+    const siro = r && p.kind === "resource" && r.id !== ROUTER.id && !r.slow && Number(p.price) <= MAX_TOOL_USD && (env.siro || !!q.burn) ? `<button class="key" type="button" data-act="approve-siro" data-mid="${id}"${stop ? " disabled" : ""}>${q.burn ? "Run with kept burn" : "Pay in $SIRO"}</button>` : "";
     return `<div class="quote__keys">
       <button class="key" type="button" data-act="decline" data-mid="${id}">Decline</button>
+      ${siro}
       <button class="key${stop ? "" : " key--ink"}" type="button" data-act="approve" data-mid="${id}"${stop ? ` disabled aria-describedby="qs-${id}"` : ""}>${esc(label)}</button>
     </div>`;
   }

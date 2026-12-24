@@ -10,6 +10,7 @@ import { stockList } from "./markets";
 import { cdpEnabled, cdpFetch } from "./cdp";
 import { solanaCall, SOLANA_READS } from "./solana";
 import { SOLANA_CRON, refreshSolanaQuote } from "./solana-quote";
+import { samplePrice, siroPayInfo } from "./siropay";
 import { allRequirements, solanaTreasury } from "./x402";
 import { confirmPending, outsideTeam } from "./proof";
 import { marketHealth } from "./onchain";
@@ -74,12 +75,12 @@ api.get("/doors", async (c) => c.json(await doorList(c.env)));
 /** Live numbers for the landing page. Nothing here is estimated. */
 api.get("/stats", async (c) => {
   const row = await c.env.DB.prepare(
-    "SELECT COUNT(*) AS calls, COALESCE(SUM(amount), 0) AS volume, COUNT(DISTINCT payer) AS payers FROM settlements WHERE pending = 0",
+    "SELECT COUNT(*) AS calls, COALESCE(SUM(amount), 0) AS volume, COUNT(DISTINCT payer) AS payers FROM settlements WHERE pending = 0 AND asset IS NULL",
   ).first<{ calls: number; volume: number; payers: number }>();
   const last = await c.env.DB.prepare("SELECT resource, network, at FROM settlements ORDER BY at DESC LIMIT 1").first<{ resource: string; network: string; at: number }>();
   const shown = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM proofs").first<{ n: number }>();
   const perPayer = await c.env.DB.prepare(
-    "SELECT lower(payer) AS payer, COUNT(*) AS calls, SUM(amount) AS amount, COUNT(DISTINCT date(at, 'unixepoch')) AS days FROM settlements WHERE pending = 0 GROUP BY lower(payer)",
+    "SELECT lower(payer) AS payer, COUNT(*) AS calls, SUM(amount) AS amount, COUNT(DISTINCT date(at, 'unixepoch')) AS days FROM settlements WHERE pending = 0 AND asset IS NULL GROUP BY lower(payer)",
   ).all<{ payer: string; calls: number; amount: number; days: number }>();
   c.header("Cache-Control", "public, max-age=30");
   return c.json({
@@ -96,6 +97,8 @@ api.get("/stats", async (c) => {
     proofs: "/api/proofs",
     failures: "/api/failures",
     burns: "/api/burns",
+    // Calls paid by burning $SIRO. Not counted in paidCalls or volumeUsd above: a burn is not money coming in.
+    siroPay: "/api/siro-pay",
   });
 });
 
@@ -121,17 +124,17 @@ api.get("/ledger", async (c) => {
   const before = Number(c.req.query("before")) || Math.floor(Date.now() / 1000) + 1;
   const limit = Math.min(LEDGER_MAX, Math.max(1, Math.floor(Number(c.req.query("limit")) || 50)));
   const rows = await c.env.DB.prepare(
-    "SELECT s.id, s.resource, s.network, s.payer, s.amount, s.tx, s.ms, s.at, s.pending, s.result_sha AS resultSha, s.result_bytes AS resultBytes, s.result_kind AS resultKind, s.forgotten_at AS forgottenAt, s.cost, p.tx IS NOT NULL AS shown FROM settlements s LEFT JOIN proofs p ON p.tx = s.tx WHERE s.at < ?1 ORDER BY s.at DESC, s.id DESC LIMIT ?2",
+    "SELECT s.id, s.resource, s.network, s.payer, s.amount, s.tx, s.ms, s.at, s.pending, s.asset, s.siro_wei AS siroWei, s.result_sha AS resultSha, s.result_bytes AS resultBytes, s.result_kind AS resultKind, s.forgotten_at AS forgottenAt, s.cost, p.tx IS NOT NULL AS shown FROM settlements s LEFT JOIN proofs p ON p.tx = s.tx WHERE s.at < ?1 ORDER BY s.at DESC, s.id DESC LIMIT ?2",
   )
     .bind(before, limit)
-    .all<{ id: number; resource: string; network: string; payer: string; amount: number; tx: string; ms: number | null; at: number; pending: number; resultSha: string | null; resultBytes: number | null; resultKind: string | null; forgottenAt: number | null; cost: number | null; shown: number }>();
+    .all<{ id: number; resource: string; network: string; payer: string; amount: number; tx: string; ms: number | null; at: number; pending: number; asset: string | null; siroWei: string | null; resultSha: string | null; resultBytes: number | null; resultKind: string | null; forgottenAt: number | null; cost: number | null; shown: number }>();
   const days = await c.env.DB.prepare(
-    "SELECT date(at, 'unixepoch') AS day, COUNT(*) AS calls, SUM(amount) AS amount, COUNT(DISTINCT payer) AS payers FROM settlements WHERE at > ? AND pending = 0 GROUP BY day ORDER BY day DESC",
+    "SELECT date(at, 'unixepoch') AS day, COUNT(*) AS calls, SUM(amount) AS amount, COUNT(DISTINCT payer) AS payers FROM settlements WHERE at > ? AND pending = 0 AND asset IS NULL GROUP BY day ORDER BY day DESC",
   )
     .bind(Math.floor(Date.now() / 1000) - 30 * 86400)
     .all<{ day: string; calls: number; amount: number; payers: number }>();
   const all = await c.env.DB.prepare(
-    "SELECT COUNT(*) AS calls, COALESCE(SUM(amount), 0) AS volume, COUNT(DISTINCT payer) AS payers, (SELECT COUNT(*) FROM settlements WHERE pending = 1) AS pending FROM settlements WHERE pending = 0",
+    "SELECT COUNT(*) AS calls, COALESCE(SUM(amount), 0) AS volume, COUNT(DISTINCT payer) AS payers, (SELECT COUNT(*) FROM settlements WHERE pending = 1) AS pending FROM settlements WHERE pending = 0 AND asset IS NULL",
   ).first<{ calls: number; volume: number; payers: number; pending: number }>();
   c.executionCtx.waitUntil(confirmPending(c.env));
   c.header("Cache-Control", "public, max-age=20");
@@ -139,8 +142,11 @@ api.get("/ledger", async (c) => {
     // The whole table, so a page of rows can be checked against /api/stats. ?limit= up to 500 rows a page, ?before= for older ones.
     // Totals count confirmed transfers only; a broadcast that is not confirmed yet is listed with status "pending".
     totals: { paidCalls: all?.calls ?? 0, volumeUsd: (all?.volume ?? 0) / 1e6, payers: all?.payers ?? 0, pending: all?.pending ?? 0 },
-    rows: rows.results.map(({ resultSha, resultBytes, resultKind, forgottenAt, shown, pending, cost, ...r }) => ({
+    rows: rows.results.map(({ resultSha, resultBytes, resultKind, forgottenAt, shown, pending, cost, asset, siroWei, ...r }) => ({
       ...r,
+      // Paid by burning $SIRO: asset "SIRO", usd is the tool's price, siro what was burned. Totals leave these out.
+      asset: asset === "SIRO" ? "SIRO" : null,
+      ...(asset === "SIRO" && siroWei ? { siro: (Number(BigInt(siroWei)) / 1e18).toString() } : {}),
       status: pending === 1 ? "pending" : pending === 2 ? "reverted" : "confirmed",
       usd: r.amount / 1e6,
       // What the call cost Siro upstream at the providers' published rates; null before 4 Dec 2026 or when unknown.
@@ -278,6 +284,14 @@ app.get("/api/burns", async (c) => {
   return new Response(res.body, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", "access-control-allow-origin": "*" } });
 });
 
+// Paying by burning $SIRO: whether it is on, the price it would use, this week's budget and every burn it took.
+app.get("/api/siro-pay", async (c) => {
+  const raw = (c.req.query("payer") ?? "").trim();
+  c.header("Cache-Control", "no-store");
+  c.header("Access-Control-Allow-Origin", "*");
+  return c.json(await siroPayInfo(c.env, /^0x[0-9a-fA-F]{40}$/.test(raw) ? raw.toLowerCase() : null));
+});
+
 // Stock Token Signal track record: every signal with the price it started from and its grade 24 hours later.
 app.get("/api/signals", async (c) => {
   const limit = Math.min(Math.max(Number(c.req.query("limit")) || 200, 1), 1000);
@@ -378,6 +392,8 @@ export default {
   scheduled(event, env, ctx) {
     const owner = solanaTreasury(env);
     const job = event.cron !== SOLANA_CRON ? onCron(env, event.cron) : owner && cdpEnabled(env) ? refreshSolanaQuote(env, owner) : Promise.resolve();
+    // Every minute too: the $SIRO price log behind $SIRO quotes (worker/siropay.ts).
+    if (event.cron === SOLANA_CRON) ctx.waitUntil(samplePrice(env).catch((e) => console.error(JSON.stringify({ event: "siro_price", err: String(e).slice(0, 200) }))));
     ctx.waitUntil(job.catch((e) => console.error(JSON.stringify({ event: "cron", cron: event.cron, err: String(e) }))));
   },
 } satisfies ExportedHandler<Env>;

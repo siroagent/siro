@@ -21,6 +21,9 @@ import { execute, prepare, routerCheck, routerPick } from "./run";
 import { Meter, metered } from "./meter";
 import { pickSummary } from "../shared/router";
 import { callListing, describeListing } from "./sell";
+import { checkBurn, makeQuote, openFor, settleBurn } from "./siropay";
+import { NETWORK as SIRO_NETWORK, RETRY_SECONDS, decodeProof } from "../shared/siropay";
+import { isAddress } from "viem";
 import {
   allRequirements,
   evmRequirements,
@@ -47,7 +50,7 @@ v1.use(
   cors({
     origin: "*",
     allowMethods: ["GET", "POST", "OPTIONS"],
-    allowHeaders: ["content-type", "payment-signature", "x-payment", "x-siro-holder", "x-siro-pass", "x-siro-fail-test"],
+    allowHeaders: ["content-type", "payment-signature", "x-payment", "x-siro-holder", "x-siro-pass", "x-siro-fail-test", "x-siro-pay", "x-siro-payer", "x-siro-burn"],
     exposeHeaders: ["payment-required", "payment-response"],
   }),
 );
@@ -230,6 +233,10 @@ async function runTool(c: Context<{ Bindings: Env }>, r: Resource, readInput: ()
     }
   }
 
+  // A burned $SIRO proof pays for the call instead of a stablecoin signature (worker/siropay.ts).
+  const burnHeader = c.req.header("x-siro-burn");
+  if (burnHeader && !paying) return runBurn(c, r, input, inputError, burnHeader);
+
   // A wallet holding $SIRO gets its tier's discount. The quote is made for the address in x-siro-holder, and the
   // payment must then come from that same address, so the discount follows the coins on Robinhood Chain.
   // The open door's price is below every holder price, so the two never stack.
@@ -257,7 +264,10 @@ async function runTool(c: Context<{ Bindings: Env }>, r: Resource, readInput: ()
   const description = `${r.name}: ${r.summary}`;
   const ctx = { resource: resourceInfo(c, description, r), extensions: { bazaar: bazaarExtension(r) } };
   const holderInfo = holder ? { holder: { address: holder.address, siro: Math.floor(holder.siro), tier: holder.tier.name, discountPct: holder.tier.discountPct, fullPriceUsd: Number(full) / 1e6, priceUsd: Number(amount) / 1e6 } } : {};
-  if (payment === null) return paymentRequired(c, reqs, description, r, { extensions: ctx.extensions, ...holderInfo, ...(door ? doorInfo(door, full) : {}), ...(picked ? { picked } : {}), ...(inputError ? { inputError: { code: inputError.code, message: inputError.message } } : {}) });
+  // Asked with x-siro-pay: siro, the 402 also carries a $SIRO burn quote (or why there is none) under siro.burn.
+  // The accepts list stays the standard x402 one, so other clients and the Bazaar see nothing new.
+  const siro = payment === null && (c.req.header("x-siro-pay") === "siro" || c.req.query("pay") === "siro") ? { siro: { burn: await siroOffer(c, r, full, !!door, inputError) } } : {};
+  if (payment === null) return paymentRequired(c, reqs, description, r, { extensions: ctx.extensions, ...siro, ...holderInfo, ...(door ? doorInfo(door, full) : {}), ...(picked ? { picked } : {}), ...(inputError ? { inputError: { code: inputError.code, message: inputError.message } } : {}) });
   if (payment === "bad") return paymentError(c, "invalid_payment", "PAYMENT-SIGNATURE could not be read");
   const req = pickRequirements(payment, reqs);
   if (typeof req === "string") return paymentError(c, "invalid_payment", req);
@@ -331,6 +341,48 @@ async function runTool(c: Context<{ Bindings: Env }>, r: Resource, readInput: ()
     resource: r.id,
     result,
     receipt: { network: req.network, asset: chain.symbol, amountUsd: Number(amount) / 1e6, payer, tx, ms, resultSha256: rr.sha, ...(picked ? { model: picked.model } : {}), ...(holder ? { holderDiscountPct: holder.tier.discountPct, fullPriceUsd: Number(full) / 1e6 } : {}), ...(door ? { door: door.day, fullPriceUsd: Number(full) / 1e6 } : {}), ...(pending ? { status: "pending" } : {}) },
+  });
+}
+
+/** The $SIRO quote for a 402: at the tool's full price (no holder discount, no door), or why there is none. */
+async function siroOffer(c: Context<{ Bindings: Env }>, r: Resource, full: bigint, door: boolean, inputError: Fail | undefined) {
+  if (inputError) return { off: "input_error", message: "Fix the input first; no $SIRO quote is given for a call that would be refused." };
+  if (door) return { off: "door", message: "This tool is behind today's door price, payable in USDG or USDC." };
+  const raw = (c.req.header("x-siro-payer") ?? "").trim();
+  const payer = isAddress(raw) ? raw.toLowerCase() : null;
+  const closed = await openFor(c.env, payer, Number(full) / 1e6);
+  return closed ?? (await makeQuote(c.env, r, full, payer!));
+}
+
+/** A call paid by a $SIRO burn. A failed call keeps the burn for a retry of the same tool. */
+async function runBurn(c: Context<{ Bindings: Env }>, r: Resource, input: Record<string, unknown> | undefined, inputError: Fail | undefined, raw: string) {
+  if (inputError) return err(c, inputError.status, inputError.code, inputError.message);
+  const proof = decodeProof(raw);
+  if (!proof) return err(c, 400, "invalid_burn", "x-siro-burn must be base64 JSON { quote, tx, signature }.");
+  const checked = await checkBurn(c.env, r, proof);
+  if (!checked.ok) return err(c, checked.status, checked.code, checked.message);
+  const q = checked.quote;
+  const started = Date.now();
+  const meter = new Meter();
+  let result: unknown;
+  try {
+    result = await execute(metered(c.env, meter), r, input!);
+  } catch (e) {
+    await settleBurn(c.env, q.id, false);
+    const kept = { burnKept: { quote: q.id, tx: proof.tx, retryUntil: q.expires + RETRY_SECONDS, message: "Your burn is kept for this tool: send the same call with the same x-siro-burn header again, and nothing more is burned." } };
+    if (e instanceof Fail) return c.json({ error: { code: e.code, message: e.message.replace(/ ?You were not charged\.?/, "") }, ...kept }, e.status);
+    console.error(JSON.stringify({ event: "execute_crashed", resource: r.id, err: String((e as any)?.stack ?? e).slice(0, 500) }));
+    return c.json({ error: { code: "resource_failed", message: "Something broke while running this resource." }, ...kept }, 502);
+  }
+  await settleBurn(c.env, q.id, true);
+  const ms = Date.now() - started;
+  const rr = await resultReceipt(result);
+  await c.env.DB.batch(settlementStatements(c.env.DB, { resource: r.id, network: SIRO_NETWORK, payer: checked.payer, amount: q.usd, tx: proof.tx, ms, cost: meter.units(), asset: "SIRO", siroWei: q.siro_wei }, rr))
+    .catch((e) => console.error(JSON.stringify({ event: "settlement_log_failed", err: String(e) })));
+  return c.json({
+    resource: r.id,
+    result,
+    receipt: { network: SIRO_NETWORK, asset: "SIRO", amountUsd: q.usd / 1e6, siro: (Number(BigInt(q.siro_wei)) / 1e18).toString(), burned: true, payer: checked.payer, tx: proof.tx, ms, resultSha256: rr.sha },
   });
 }
 

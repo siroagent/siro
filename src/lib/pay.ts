@@ -16,6 +16,7 @@ import { PASS_MAX_SECONDS, passMessage } from "../../shared/holder";
 import { forgetMessage } from "../../shared/privacy";
 import { base58 } from "@scure/base";
 import { AGENT_KEY, DEFAULT_LIMITS, LIMITS_KEY, SPEND_LOG_KEY, type Limits } from "./caps";
+import { BURN_ADDRESS, SIRO_TOKEN, burnMessage, checkQuote, encodeProof, readSiroPrice, type BurnQuote } from "../../shared/siropay";
 
 /** The networks this wallet pays on. Swaps stay on Robinhood Chain and Base. */
 export const CHAINS = { robinhood, base, arbitrum, polygon } as const;
@@ -336,6 +337,92 @@ export async function forgetResult(tx: string, payer: string, via: Payer) {
   const out = await res.json().catch(() => ({}));
   if (!res.ok) throw new PayError(out?.error?.code ?? "http_error", out?.error?.message ?? `Request failed (${res.status}).`);
   return out as { forgotten: true; media: string };
+}
+
+// ---- Paying by burning $SIRO (shared/siropay.ts) ----
+
+const siroCache = new Map<string, { at: number; ok: Promise<boolean> }>();
+/** Whether the server quotes $SIRO burns to this wallet right now (/api/siro-pay, kept a minute). */
+export function siroOffered(address: string): Promise<boolean> {
+  const k = address.toLowerCase();
+  const hit = siroCache.get(k);
+  if (hit && Date.now() - hit.at < 60_000) return hit.ok;
+  const ok = fetch(`/api/siro-pay?payer=${k}`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => !!j?.payer?.offered && !!j?.price?.quoting?.priceUsd)
+    .catch(() => false);
+  siroCache.set(k, { at: Date.now(), ok });
+  return ok;
+}
+
+/**
+ * Calls /v1/<id> paid by burning $SIRO: asks for a $SIRO quote, checks it against this browser's own read of the
+ * on-chain price and against the caps (in dollars, like any payment), burns exactly the quoted amount from the
+ * paying wallet, signs the burn, and sends the proof. A failed call keeps the burn for a retry of the same tool.
+ */
+export async function callResourceSiro(id: string, input: unknown, priceUsd: string, opts: { payer: Payer; step?: (s: "quote" | "burn" | "run") => void; proof?: string }) {
+  const body = JSON.stringify(input ?? {});
+  // A burn kept from a failed try pays the retry: nothing new is quoted or burned.
+  if (opts.proof) return runBurned(id, body, opts.proof, opts.step);
+  const from = payingAddress(opts.payer);
+  if (!from) throw new PayError(opts.payer.kind === "agent" ? "no_agent_wallet" : "not_connected", opts.payer.kind === "agent" ? "Create a Budget first." : "Connect a wallet first.");
+  const usd = Number(priceUsd);
+  checkCaps(opts.payer, usd);
+  opts.step?.("quote");
+  const r1 = await fetch(`/v1/${id}`, { method: "POST", headers: { "content-type": "application/json", "x-siro-pay": "siro", "x-siro-payer": from }, body });
+  const j1 = await r1.json().catch(() => ({}));
+  if (r1.status !== 402) throw new PayError(j1?.error?.code ?? "http_error", j1?.error?.message ?? `Request failed (${r1.status}).`);
+  const q = j1?.siro?.burn as (BurnQuote & { off?: undefined }) | { off: string; message: string } | undefined;
+  if (!q || q.off !== undefined) throw new PayError(q?.off ?? "no_siro_quote", (q as any)?.message ?? "No $SIRO quote came back.");
+  const own = await readSiroPrice(publicClient("robinhood") as any).catch(() => null);
+  if (!own) throw new PayError("no_price", "Could not read the $SIRO price here, so nothing was burned. Try again.");
+  const bad = checkQuote(q, usd, own.siroUsd);
+  if (bad) throw new PayError("bad_quote", `Refused before burning anything: ${bad}.`);
+  opts.step?.("burn");
+  const wallet = await walletFor(opts.payer, "robinhood");
+  let tx: Hex;
+  try {
+    tx = await wallet.writeContract({ address: SIRO_TOKEN, abi: erc20Abi, functionName: "transfer", args: [BURN_ADDRESS, BigInt(q.amount)], chain: robinhood, account: wallet.account! });
+  } catch (e: any) {
+    if (/denied|rejected/i.test(e?.message ?? "")) throw new PayError("sign_rejected", "You rejected the burn in your wallet. Nothing was burned.");
+    if (/insufficient|exceeds balance/i.test(e?.message ?? "")) throw new PayError("insufficient_funds", "Not enough $SIRO, or no ETH for gas on Robinhood Chain.");
+    throw new PayError("burn_failed", e?.shortMessage ?? e?.message ?? "The burn was not sent.");
+  }
+  // Burned from here on: it counts against today's cap even if the call fails.
+  logSpend({ at: Date.now(), usd, resource: id, network: "robinhood", tx, payer: from, via: opts.payer.kind });
+  await publicClient("robinhood").waitForTransactionReceipt({ hash: tx, timeout: 60_000 });
+  const message = burnMessage(q.quote, tx);
+  const agent = agentAccount();
+  const signature = (opts.payer.kind === "agent" && agent ? await agent.signMessage({ message }) : await connected!.provider.request({ method: "personal_sign", params: [toHex(message), from] })) as Hex;
+  return runBurned(id, body, encodeProof({ quote: q.quote, tx, signature }), opts.step);
+}
+
+/** A PayError that carries the burn proof, so the same burn can pay a retry. */
+export class BurnKept extends PayError {
+  constructor(
+    code: string,
+    message: string,
+    public proof: string,
+  ) {
+    super(code, message);
+  }
+}
+
+async function runBurned(id: string, body: string, proof: string, step?: (s: "quote" | "burn" | "run") => void) {
+  step?.("run");
+  for (let i = 0; ; i++) {
+    const res = await fetch(`/v1/${id}`, { method: "POST", headers: { "content-type": "application/json", "x-siro-burn": proof }, body });
+    const out = await res.json().catch(() => ({}));
+    if (res.ok) return out as { result: any; receipt: Receipt & { siro?: string; burned?: boolean } };
+    // The RPC Siro reads may lag the one this browser used by a block or two.
+    if (out?.error?.code === "burn_not_found" && i < 5) {
+      await new Promise((ok) => setTimeout(ok, 2000));
+      continue;
+    }
+    const msg = out?.error?.message ?? `Request failed (${res.status}).`;
+    if (out?.burnKept) throw new BurnKept(out?.error?.code ?? "payment_failed", `${msg} Your burn is kept: try again and nothing more is burned.`, proof);
+    throw new PayError(out?.error?.code ?? "payment_failed", msg);
+  }
 }
 
 /** The EVM address that would pay for this payer, or null when there is none yet. */

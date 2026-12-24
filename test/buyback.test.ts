@@ -12,6 +12,11 @@ describe("buyback rule", () => {
     expect(countable(rows, new Set(["gas-now"]), 1).map((r: { id: number }) => r.id)).toEqual([2]);
   });
 
+  it("never counts a call paid by burning $SIRO as revenue", () => {
+    const rows = [row(2, A, 1), { ...row(3, B, 1), asset: "SIRO" }];
+    expect(countable(rows, new Set(["gas-now"]), 1).map((r: { id: number }) => r.id)).toEqual([2]);
+  });
+
   it("buys half of revenue: 60% of it burned, 40% back to payers as a 20% rebate", () => {
     const p = planRun([row(1, A, 3), row(2, B, 1)]);
     expect(p.revenueUsd).toBe(4);

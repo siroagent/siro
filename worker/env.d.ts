@@ -33,6 +33,10 @@ interface Env {
   REPLICATE_API_TOKEN?: string;
   /** Secret, optional: Octio API key (prepaid CREDIT). The Octio market data tools are offered only when set. */
   OCTIO_API_KEY?: string;
+  /** Paying by burning $SIRO (worker/siropay.ts): "off" (default), "team" (Siro's own wallets only) or "on". */
+  SIRO_PAY?: string;
+  /** USD a week Siro covers for calls paid by burning $SIRO. 0 or unset = no $SIRO quotes. */
+  SIRO_PAY_WEEKLY_USD?: string;
   /** .dev.vars only: lets localhost run resources without paying (header x-dev-free: 1). */
   DEV_FREE?: string;
 }
