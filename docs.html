@@ -309,6 +309,7 @@ console.log(out.result, out.receipt?.tx);</code></pre>
           <div><dt>429 <code>model_busy</code></dt><dd>The model is at capacity. Retry in a few seconds. Not charged.</dd></div>
           <div><dt>502 <code>model_failed</code>, <code>empty_answer</code>, <code>no_price</code>, <code>resource_failed</code>, <code>*_unavailable</code></dt><dd>Something upstream failed. Not charged.</dd></div>
           <div><dt>503 <code>payments_not_configured</code>, <code>not_live</code></dt><dd>Payments, or this tool, are not switched on. Not charged.</dd></div>
+          <div><dt>503 <code>tool_paused</code></dt><dd>The company that hosts this model is not taking Siro's jobs right now. The tool comes back on its own. Not charged.</dd></div>
           <div><dt>504 <code>render_timeout</code></dt><dd>The model took too long and the job was cancelled. Not charged.</dd></div>
           <div><dt>502 <code>test_failure</code></dt><dd>You sent <code class="inline">x-siro-fail-test: 1</code> with a signed payment: Siro verified it, then failed on purpose without running the tool. Not charged.</dd></div>
         </dl>

@@ -8,6 +8,7 @@ import { cors } from "hono/cors";
 import { CATEGORIES, RESOURCES, ROUTER, byId, getPayable, toUnits, type Resource } from "../shared/catalog";
 import { bazaarExtension } from "./bazaar";
 import { DOOR_UNITS, doorFor, doorInfo, giveBackDoor, openDoor, takeDoor } from "./doors";
+import { creditPaused, offeredEnv, pausedFail } from "./credit";
 import { Fail } from "./fail";
 import { failed } from "./failures";
 import { premiumReady, SLOW_PAYMENT_SECONDS } from "./premium";
@@ -80,11 +81,14 @@ const describe = (env: Env, origin: string, networks: string[]) => (r: (typeof R
   live: premiumReady(env, r),
 });
 
+// The router must run the model it quoted, so it skips paused tools here as it does when quoting.
+const runEnv = (env: Env, r: Resource) => (r.id === ROUTER.id ? offeredEnv(env) : env);
+
 const liveNetworks = async (env: Env) => (await allRequirements(env, 1000n)).map((r) => r.network);
 
 v1.get("/resources", async (c) => {
   c.header("Cache-Control", "public, max-age=300");
-  const d = describe(c.env, new URL(c.req.url).origin, await liveNetworks(c.env));
+  const d = describe(await offeredEnv(c.env), new URL(c.req.url).origin, await liveNetworks(c.env));
   // The router is listed last in data, so an agent searching the catalog finds it. It is not a tool of its own but
   // picks one of the language models above, so count stays the number of tools; routers keeps the older shape.
   const router = { ...d(ROUTER), priceFrom: true, router: true };
@@ -97,7 +101,7 @@ v1.get("/resources/:id", async (c) => {
   const r = byId(c.req.param("id"));
   if (!r) return c.json({ error: { code: "not_found", message: "No such resource" } }, 404);
   const door = await doorFor(c.env, r.id);
-  return c.json({ ...describe(c.env, new URL(c.req.url).origin, await liveNetworks(c.env))(r), ...(door ? doorInfo(door, toUnits(r.price)) : {}) });
+  return c.json({ ...describe(await offeredEnv(c.env), new URL(c.req.url).origin, await liveNetworks(c.env))(r), ...(door ? doorInfo(door, toUnits(r.price)) : {}) });
 });
 
 /** Settled payments for one payer. These are public on-chain transfers anyway. */
@@ -190,6 +194,11 @@ async function runTool(c: Context<{ Bindings: Env }>, r: Resource, readInput: ()
   }
   if (!treasury(c.env)) return err(c, 503, "payments_not_configured", "Payments are not switched on yet.");
   if (!premiumReady(c.env, r)) return err(c, 503, "not_live", `${r.name} is listed but not switched on yet. Nothing was charged.`);
+  // Out of credit at the model host: say so before anything is signed, or before a signed payment is used.
+  if (r.via === "replicate" && (await creditPaused(c.env))) {
+    const p = pausedFail(r);
+    return err(c, p.status, p.code, p.message);
+  }
 
   // A signed pass runs a call free in two cases: the wallet has free runs Siro granted it (any tool, counted per
   // kind), or it is a $SIRO holder calling one of Siro's own data tools (a few a day).
@@ -207,7 +216,7 @@ async function runTool(c: Context<{ Bindings: Env }>, r: Resource, readInput: ()
     if (grantRuns !== null) {
       try {
         if (r.id === ROUTER.id) routerCheck(input!);
-        const result = await execute(c.env, r, input!);
+        const result = await execute(await runEnv(c.env, r), r, input!);
         console.log(JSON.stringify({ event: "grant_run", resource: r.id, kind, left: grantRuns }));
         return c.json({ resource: r.id, result, receipt: null, free: { grant: signer, kind, left: grantRuns, leftToday: grantRuns } });
       } catch (e) {
@@ -248,7 +257,7 @@ async function runTool(c: Context<{ Bindings: Env }>, r: Resource, readInput: ()
   let picked: ReturnType<typeof pickSummary> | null = null;
   if (r.id === ROUTER.id && input && !inputError) {
     try {
-      picked = pickSummary(routerPick(c.env, input));
+      picked = pickSummary(routerPick(await offeredEnv(c.env), input));
       routerCheck(input);
     } catch (e) {
       if (!(e instanceof Fail)) throw e;
@@ -305,7 +314,7 @@ async function runTool(c: Context<{ Bindings: Env }>, r: Resource, readInput: ()
   const meter = new Meter();
   let result: unknown;
   try {
-    result = await execute(metered(c.env, meter), r, input!);
+    result = await execute(metered(await runEnv(c.env, r), meter), r, input!);
   } catch (e) {
     await releaseNonce(c.env.DB, payment);
     if (door) await giveBackDoor(c.env, door.day);
@@ -370,7 +379,7 @@ async function runBurn(c: Context<{ Bindings: Env }>, r: Resource, input: Record
   const meter = new Meter();
   let result: unknown;
   try {
-    result = await execute(metered(c.env, meter), r, input!);
+    result = await execute(metered(await runEnv(c.env, r), meter), r, input!);
   } catch (e) {
     await settleBurn(c.env, q.id, false);
     const kept = { burnKept: { quote: q.id, tx: proof.tx, retryUntil: q.expires + RETRY_SECONDS, message: "Your burn is kept for this tool: send the same call with the same x-siro-burn header again, and nothing more is burned." } };
@@ -405,6 +414,10 @@ v1.get("/:id", async (c) => {
     return err(c, 405, "use_post", `Send the paid call as POST /v1/${r.id} with a JSON body. Nothing was charged.`);
   }
   if (!treasury(c.env)) return err(c, 503, "payments_not_configured", "Payments are not switched on yet.");
+  if (r.via === "replicate" && (await creditPaused(c.env))) {
+    const p = pausedFail(r);
+    return err(c, p.status, p.code, p.message);
+  }
   const door = await doorFor(c.env, r.id);
   const amount = door ? DOOR_UNITS : toUnits(r.price);
   const reqs = r.slow ? evmRequirements(c.env, amount, SLOW_PAYMENT_SECONDS) : await allRequirements(c.env, amount, c.executionCtx);

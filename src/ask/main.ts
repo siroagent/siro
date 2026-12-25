@@ -274,7 +274,7 @@ function renderToolNote() {
   }
   el.innerHTML =
     liveTools?.get(r.id) === false
-      ? `<span>${esc(r.name)} is listed but not switched on yet, so Siro will pick another tool.</span><button class="key key--sm" type="button" data-tool-clear>Clear</button>`
+      ? `<span>${esc(r.name)} is paused right now, so Siro will pick another tool.</span><button class="key key--sm" type="button" data-tool-clear>Clear</button>`
       : `<span>Quotes with <b>${esc(r.name)}</b> at <b class="num">${formatPrice(r.price)}</b></span><button class="key key--sm" type="button" data-tool-clear>Let Siro choose</button>`;
 }
 

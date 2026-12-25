@@ -31,6 +31,10 @@ interface Env {
   MEDIA?: R2Bucket;
   /** Secret, optional: Replicate API token. Premium LLM, image, video and audio resources are offered only when set. */
   REPLICATE_API_TOKEN?: string;
+  /** Owner alerts by email (worker/credit.ts). It can only send to addresses verified in Email Routing. */
+  ALERTS?: SendEmail;
+  /** Secret, optional: where owner alerts go. */
+  ALERT_EMAIL?: string;
   /** Secret, optional: Octio API key (prepaid CREDIT). The Octio market data tools are offered only when set. */
   OCTIO_API_KEY?: string;
   /** Paying by burning $SIRO (worker/siropay.ts): "off" (default), "team" (Siro's own wallets only) or "on". */
