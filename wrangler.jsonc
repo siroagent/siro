@@ -23,6 +23,8 @@
   ],
   // Generated media copied from Replicate, which deletes its own outputs after an hour.
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "siro-media" }],
+  // Owner alerts (worker/credit.ts). The address is the secret ALERT_EMAIL.
+  "send_email": [{ "name": "ALERTS" }],
   "ai": { "binding": "AI", "remote": true },
   "vars": {
     // Origins allowed to use the free agent endpoint. Local dev overrides this in .dev.vars.

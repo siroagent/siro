@@ -1,6 +1,7 @@
 // Premium models on Replicate: GPT text models, image, video and audio. Claude and Gemini are in gateway.ts.
 // Same contract as run.ts: throw Fail for anything that should not be charged.
 import type { Resource } from "../shared/catalog";
+import { noteThrottle, pauseForCredit, pausedFail } from "./credit";
 import { Fail } from "./fail";
 import { meterOf } from "./meter";
 import type { Input } from "./run";
@@ -78,10 +79,15 @@ export async function fetchWithin(url: string, init: RequestInit, ms: number): P
   }
 }
 
-async function call(id: string, url: string, init: RequestInit, ms: number): Promise<any> {
+async function call(env: Env, r: Resource, url: string, init: RequestInit, ms: number): Promise<any> {
   const res = await fetchWithin(url, init, ms);
   const j: any = await res.json().catch(() => null);
-  if (!res.ok) throw upstreamFail(id, res.status, j?.detail ?? j?.title);
+  if (res.status === 402) {
+    await pauseForCredit(env);
+    throw pausedFail(r);
+  }
+  if (res.status === 429) await noteThrottle(env, String(j?.detail ?? j?.title ?? ""));
+  if (!res.ok) throw upstreamFail(r.id, res.status, j?.detail ?? j?.title);
   return j;
 }
 
@@ -90,7 +96,7 @@ async function predict(env: Env, r: Resource, input: Record<string, unknown>): P
   const deadline = Date.now() + (r.slow ? DEADLINE_MS.slow : DEADLINE_MS.quick);
   const left = () => deadline - Date.now();
   // Every request to Replicate stops at the deadline too, so a request that hangs can't outlive the payment window.
-  let p = await call(r.id, `https://api.replicate.com/v1/models/${r.model}/predictions`, { method: "POST", headers: headers(env, 60), body: JSON.stringify({ input }) }, Math.min(70_000, left()));
+  let p = await call(env, r, `https://api.replicate.com/v1/models/${r.model}/predictions`, { method: "POST", headers: headers(env, 60), body: JSON.stringify({ input }) }, Math.min(70_000, left()));
   let wait = 2000;
   while (p.status === "starting" || p.status === "processing") {
     if (left() <= 0) {
@@ -100,7 +106,7 @@ async function predict(env: Env, r: Resource, input: Record<string, unknown>): P
     await new Promise((ok) => setTimeout(ok, Math.min(wait, Math.max(0, left()))));
     wait = Math.min(6000, wait + 1000);
     try {
-      p = await call(r.id, p.urls.get, { headers: headers(env) }, Math.min(15_000, Math.max(1, left())));
+      p = await call(env, r, p.urls.get, { headers: headers(env) }, Math.min(15_000, Math.max(1, left())));
     } catch (e) {
       if (p.urls?.cancel) fetch(p.urls.cancel, { method: "POST", headers: headers(env) }).catch(() => {});
       throw e;

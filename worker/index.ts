@@ -20,6 +20,7 @@ import { mcp, serverCard } from "./mcp";
 import { openapi } from "./openapi";
 import { doorList, openDoor } from "./doors";
 import { claimReward, rewardList } from "./rewards";
+import { probeCredit } from "./credit";
 import { Fail } from "./fail";
 import { llmsTxt } from "./llms";
 import { v1 } from "./v1";
@@ -394,6 +395,8 @@ export default {
     const job = event.cron !== SOLANA_CRON ? onCron(env, event.cron) : owner && cdpEnabled(env) ? refreshSolanaQuote(env, owner) : Promise.resolve();
     // Every minute too: the $SIRO price log behind $SIRO quotes (worker/siropay.ts).
     if (event.cron === SOLANA_CRON) ctx.waitUntil(samplePrice(env).catch((e) => console.error(JSON.stringify({ event: "siro_price", err: String(e).slice(0, 200) }))));
+    // And while image, video and audio tools are paused for credit: has Replicate been topped up? (worker/credit.ts)
+    if (event.cron === SOLANA_CRON) ctx.waitUntil(probeCredit(env, event.scheduledTime).catch((e) => console.error(JSON.stringify({ event: "credit_probe_failed", err: String(e).slice(0, 200) }))));
     ctx.waitUntil(job.catch((e) => console.error(JSON.stringify({ event: "cron", cron: event.cron, err: String(e) }))));
   },
 } satisfies ExportedHandler<Env>;

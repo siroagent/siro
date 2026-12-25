@@ -12,6 +12,7 @@ import { DOOR_PRICE } from "../shared/season";
 import { Fail } from "./fail";
 import { overLimit } from "./ratelimit";
 import { clientIp, hashIp, originAllowed } from "./request";
+import { offeredEnv } from "./credit";
 import { prepare, routerPick } from "./run";
 
 export const agent = new Hono<{ Bindings: Env }>();
@@ -142,8 +143,9 @@ agent.post("/", async (c) => {
   }
 
   const door = await openDoor(c.env);
+  const offered = await offeredEnv(c.env);
   const messages = [
-    { role: "system", content: system(c.env, door) },
+    { role: "system", content: system(offered, door) },
     ...turns.map((t) => (t.role === "tool" ? { role: "user", content: `[Tool result]\n${t.content}` } : t)),
   ];
   let text: string;
@@ -211,7 +213,7 @@ agent.post("/", async (c) => {
       try {
         const input = prepare(r, call.input);
         // The router is priced at the model it picks; the proposal shows that model and its price.
-        const pick = r.id === ROUTER.id ? routerPick(c.env, input) : null;
+        const pick = r.id === ROUTER.id ? routerPick(offered, input) : null;
         proposal = { kind: "resource", resource: r.id, name: pick ? `${r.name}: ${pick.resource.name}` : r.name, price: pick ? pick.resource.price : door?.resource === r.id ? DOOR_PRICE : r.price, category: r.category, input };
       } catch (e) {
         if (!(e instanceof Fail)) throw e;

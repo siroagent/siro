@@ -2,6 +2,11 @@
 
 Dates are UTC.
 
+## 2026-12-25
+
+- When Replicate, which hosts most image, video and audio models, stops accepting Siro's jobs, those tools now pause at the first refusal. A paused tool answers 503 `tool_paused` before anything is signed, shows as Paused on its page, and is left out of Ask and the LLM router. They come back on their own within about five minutes after jobs are accepted again, and the team gets an email when they pause.
+- Before this, on 25 December, Replicate refused Siro's jobs from about 03:00 to some time before 14:55 UTC, and those tools failed one call at a time. The failed calls were not charged; they are listed at `/api/failures`.
+
 ## 2026-12-24
 
 - CLI 0.1.14: the daily cap counts today's payments on Robinhood Chain, Base, Arbitrum and Polygon before every payment, whichever network it goes to. Before, it only asked the network being paid on, so with `~/.siro/spend.jsonl` deleted each network gave its own daily cap. If any of the four does not answer, nothing is paid (`cap_check_failed`). "Today" is now a UTC day taken from the latest block on the chain, not from the computer's clock and time zone, so changing either no longer starts a new day. The cap now starts over at 00:00 UTC; on the first day after updating, payments made earlier that day under 0.1.13 may not be counted once. Both gaps were found by Cubs.

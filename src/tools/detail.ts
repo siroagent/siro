@@ -364,7 +364,7 @@ function wireDeck(r: Resource) {
 
   const orBudget = () => (agentAccount() ? "or pay with Budget" : 'or create a <a href="/budget">Budget</a>');
   const verdict = (): Verdict => {
-    if (st.live === false) return { tone: "awaiting", word: "Not live yet", text: "This tool is listed, but its provider is not switched on, so it cannot be paid for yet.", block: true };
+    if (st.live === false) return { tone: "awaiting", word: "Paused", text: "This tool is paused right now, so it cannot be paid for.", block: true };
     if (st.payer === "connected") {
       if (selected() === "solana") return { tone: "refused", word: "Not on Solana", text: `My wallet pays on EVM networks. Pick another network, ${orBudget()}.`, block: true };
       if (!connectedWallet() && !hasExtension()) return { tone: "refused", word: "No wallet found", text: `This browser has no wallet extension. Install MetaMask or Rabby, ${orBudget()}.`, block: true };
@@ -406,7 +406,7 @@ function wireDeck(r: Resource) {
     const blocked = v.block || st.busy;
     if (blocked) pay.setAttribute("aria-disabled", "true");
     else pay.removeAttribute("aria-disabled");
-    pay.textContent = st.busy ? "Paying and running…" : st.live === false ? "Not live yet" : `Pay ${p} and run`;
+    pay.textContent = st.busy ? "Paying and running…" : st.live === false ? "Paused" : `Pay ${p} and run`;
     // One dark key per screen: the pay key is graphite only while the verdict lets it pay, and the
     // shell keeps the rail's and the dock's Ask aluminium only while that graphite key is in view.
     // A refused key is dashed with its reason written, so Ask takes the dark key back.
@@ -491,6 +491,10 @@ function wireDeck(r: Resource) {
         break;
       case "no_supported_payment":
         text = `${esc(r.name)} is not quoted on ${PAY_NETWORKS[net].name} right now. Pick another network. Nothing was signed.`;
+        break;
+      case "tool_paused":
+        st.live = false;
+        word = "Paused";
         break;
       case "not_live":
         st.live = false;

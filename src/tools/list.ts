@@ -86,7 +86,7 @@ function capLine(shown: Resource[], cap: Caps) {
 function lamp(id: string, live: LiveRead | null, failed: boolean) {
   const flag = live?.flags.get(id);
   if (flag === true) return '<span class="lamp lamp--settled">Live</span>';
-  if (flag === false) return '<span class="lamp lamp--awaiting">Not live yet</span>';
+  if (flag === false) return '<span class="lamp lamp--awaiting">Paused</span>';
   return `<span class="lamp">${live || failed ? "Not checked" : "Checking"}</span>`;
 }
 
