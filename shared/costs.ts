@@ -47,7 +47,7 @@ export const RATES: Record<string, Rate> = {
 
   // ---- Replicate: video (per second, fixed length and resolution) ----
   "bytedance/seedance-2.5": { perCall: 0.514 }, // 480p, $0.1028/s × 5 s
-  "bytedance/seedance-2.0-mini": { perCall: 0.2 }, // 480p, $0.04/s × 5 s
+  "bytedance/seedance-2.0-mini": { perSecond: 0.04, fallback: 0.4 }, // 480p, sold at 5 and 10 s; fallback = 10 s
   "xai/grok-imagine-video": { perCall: 0.35 }, // 720p, $0.07/s × 5 s
   "kwaivgi/kling-v4.0": { perCall: 0.785 }, // 720p, $0.157/s × 5 s
   "google/gemini-omni-1.2-flash": { perCall: 0.42 }, // 720p, $0.105/s × 4 s, sound always on

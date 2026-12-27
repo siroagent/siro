@@ -2,6 +2,10 @@
 
 Dates are UTC.
 
+## 2026-12-27
+
+- New tool `seedance-2-mini-10s`: Seedance 2.0 Mini at 10 seconds, 480p with sound, for $0.50. The 5 second version stays at $0.25. A longer clip takes longer to render, and a call that passes Siro's 4 minute limit is cancelled and not charged.
+
 ## 2026-12-25
 
 - When Replicate, which hosts most image, video and audio models, stops accepting Siro's jobs, those tools now pause at the first refusal. A paused tool answers 503 `tool_paused` before anything is signed, shows as Paused on its page, and is left out of Ask and the LLM router. They come back on their own within about five minutes after jobs are accepted again, and the team gets an email when they pause.

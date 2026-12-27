@@ -114,11 +114,11 @@ async function predict(env: Env, r: Resource, input: Record<string, unknown>): P
   }
   if (p.status !== "succeeded") throw upstreamFail(r.id, /safety|nsfw|flagged|sensitive|copyright/i.test(String(p.error)) ? 422 : 502, p.error);
   console.log(JSON.stringify({ event: "upstream_cost", provider: "replicate", resource: r.id, price: r.price, predictSeconds: p.metrics?.predict_time ?? null }));
-  // Language models report their tokens; music is priced by the length asked for, speech by its characters.
+  // Language models report their tokens; music and video are priced by the length asked for, speech by its characters.
   meterOf(env)?.add(r.model!, {
     inTokens: p.metrics?.input_token_count,
     outTokens: p.metrics?.output_token_count,
-    seconds: typeof input.music_length_ms === "number" ? input.music_length_ms / 1000 : undefined,
+    seconds: typeof input.music_length_ms === "number" ? input.music_length_ms / 1000 : typeof input.duration === "number" ? input.duration : undefined,
     chars: r.id === "eleven-v3" ? String(input.prompt ?? "").length : undefined,
   });
   return p.output;
