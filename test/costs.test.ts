@@ -17,6 +17,15 @@ describe("upstream costs", () => {
     }
   });
 
+  it("never prices a video sold by its length above what the caller pays", () => {
+    for (const r of RESOURCES.filter((x) => x.category === "video")) {
+      const cost = costOf(r.model!, { seconds: r.params!.duration as number });
+      expect(cost, r.id).not.toBeNull();
+      expect(cost!, r.id).toBeLessThanOrEqual(Number(r.price));
+    }
+    expect(costOf("bytedance/seedance-2.0-mini", { seconds: 10 })).toBeCloseTo(0.4, 9);
+  });
+
   it("prices tokens, seconds and characters", () => {
     expect(costOf("anthropic/claude-haiku-4.5", { inTokens: 1000, outTokens: 500 })).toBeCloseTo(0.003675, 9);
     expect(costOf("elevenlabs/music", { seconds: 30 })).toBeCloseTo(0.249, 9);
