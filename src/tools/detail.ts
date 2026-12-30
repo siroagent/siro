@@ -3,7 +3,7 @@
 import { doorForTool } from "../season/season";
 import { CATEGORIES, PAY_KEYS, PAY_NETWORKS, RESOURCES, formatPrice, toUnits, isPayKey, logoOf, payNetworkOf, type Field, type PayNetworkKey, type Resource } from "../../shared/catalog";
 import { PayError, agentAccount, agentAddresses, callFree, callResource, forgetResult, connect, connectedWallet, holderInfo, payingAddress, dataNetwork, injectedWallets, liveNetworks, liveNetworkText, liveSelect, netOptions, network, setNetwork, spentToday, type Receipt } from "../lib/pay";
-import { pickWallet } from "../lib/walletpick";
+import { needsWalletApp, pickWallet } from "../lib/walletpick";
 import { FREE_TOOLS, TIERS, discounted, grantKind } from "../../shared/holder";
 import { pickModel } from "../../shared/router";
 import { RESULT_TTL_DAYS } from "../../shared/privacy";
@@ -363,10 +363,13 @@ function wireDeck(r: Resource) {
   }
 
   const orBudget = () => (agentAccount() ? "or pay with Budget" : 'or create a <a href="/budget">Budget</a>');
+  /** The pay key opens the wallet app choices instead of paying: my wallet, in a phone browser that has none. */
+  const toWalletApp = () => st.payer === "connected" && st.live !== false && selected() !== "solana" && !connectedWallet() && needsWalletApp();
   const verdict = (): Verdict => {
     if (st.live === false) return { tone: "awaiting", word: "Paused", text: "This tool is paused right now, so it cannot be paid for.", block: true };
     if (st.payer === "connected") {
       if (selected() === "solana") return { tone: "refused", word: "Not on Solana", text: `My wallet pays on EVM networks. Pick another network, ${orBudget()}.`, block: true };
+      if (!connectedWallet() && needsWalletApp()) return { tone: "awaiting", word: "No wallet here", text: `This browser can't reach the wallet on your phone. Open this page inside your wallet app, ${orBudget()}.`, block: false };
       if (!connectedWallet() && !hasExtension()) return { tone: "refused", word: "No wallet found", text: `This browser has no wallet extension. Install MetaMask or Rabby, ${orBudget()}.`, block: true };
       return { tone: "", word: "You sign", text: `Your wallet shows the ${p} payment for you to approve. Budget caps cover the Budget wallet only.`, block: false };
     }
@@ -388,7 +391,7 @@ function wireDeck(r: Resource) {
     }
     const c = connectedWallet();
     const found = injectedWallets().map((w) => esc(w.info.name));
-    who.innerHTML = c ? `${esc(c.name)} <b class="mono">${short(c.address)}</b> connected.` : found.length ? `Connects when you pay: ${either(found)}.` : hasExtension() ? "Connects to your browser wallet when you pay." : "No browser wallet found.";
+    who.innerHTML = c ? `${esc(c.name)} <b class="mono">${short(c.address)}</b> connected.` : found.length ? `Connects when you pay: ${either(found)}.` : hasExtension() ? "Connects to your browser wallet when you pay." : needsWalletApp() ? "No wallet in this phone browser." : "No browser wallet found.";
   };
   const paintWhoAndHolder = () => {
     paintWho();
@@ -406,7 +409,7 @@ function wireDeck(r: Resource) {
     const blocked = v.block || st.busy;
     if (blocked) pay.setAttribute("aria-disabled", "true");
     else pay.removeAttribute("aria-disabled");
-    pay.textContent = st.busy ? "Paying and running…" : st.live === false ? "Paused" : `Pay ${p} and run`;
+    pay.textContent = st.busy ? "Paying and running…" : st.live === false ? "Paused" : toWalletApp() ? "Open in a wallet app" : `Pay ${p} and run`;
     // One dark key per screen: the pay key is graphite only while the verdict lets it pay, and the
     // shell keeps the rail's and the dock's Ask aluminium only while that graphite key is in view.
     // A refused key is dashed with its reason written, so Ask takes the dark key back.
@@ -677,8 +680,16 @@ function wireDeck(r: Resource) {
     if (isPayKey(sel.value)) setNetwork(sel.value);
     paint();
   });
+  // Before the form checks its fields: nothing typed here follows the visitor into the wallet app.
+  pay.addEventListener("click", (e) => {
+    if (st.busy || !toWalletApp()) return;
+    e.preventDefault();
+    void pickWallet("");
+  });
   // Wallet extensions announce themselves a moment after load; caps can change in Budget in another tab.
   addEventListener("eip6963:announceProvider", () => setTimeout(paint));
+  // Android wallet apps can add their provider after the page has loaded.
+  addEventListener("ethereum#initialized", () => paint());
   addEventListener("storage", () => paint());
   liveNetworks().then(() => paint());
   void doorForTool(r.id).then((d) => {
