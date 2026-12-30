@@ -1,14 +1,15 @@
 // Premium models on Replicate: GPT text models, image, video and audio. Claude and Gemini are in gateway.ts.
 // Same contract as run.ts: throw Fail for anything that should not be charged.
 import type { Resource } from "../shared/catalog";
-import { noteThrottle, pauseForCredit, pausedFail } from "./credit";
+import { backupOn, runBackup } from "./backup";
+import { creditPaused, noteThrottle, pauseForCredit, pausedFail } from "./credit";
 import { Fail } from "./fail";
 import { meterOf } from "./meter";
 import type { Input } from "./run";
 import { RESULT_TTL_SECONDS } from "../shared/privacy";
 
 /** A resource with a paid upstream is offered only once that upstream's key is set. */
-export const premiumReady = (env: Env, r: Resource) => (r.via === "replicate" ? !!env.REPLICATE_API_TOKEN : r.via === "octio" ? !!env.OCTIO_API_KEY : true);
+export const premiumReady = (env: Env, r: Resource) => (r.via === "replicate" ? !!env.REPLICATE_API_TOKEN || backupOn(env, r) : r.via === "octio" ? !!env.OCTIO_API_KEY : true);
 
 /** Longest a job may run before we give up. Slow jobs must finish inside the payment window (300 s)
  *  with room left to settle; quick ones inside the 120 s window. */
@@ -129,8 +130,20 @@ const firstUrl = (out: unknown): string | null => {
   return typeof v === "string" && /^https:\/\//.test(v) ? v : typeof (v as any)?.url === "string" ? (v as any).url : null;
 };
 
+/** Replicate, or the tool's second host while Replicate refuses Siro's jobs, the refusal that starts a pause included. */
+async function render(env: Env, r: Resource, input: Input): Promise<unknown> {
+  if (!backupOn(env, r)) return predict(env, r, inputFor(r, input));
+  if (await creditPaused(env)) return runBackup(env, r, input);
+  try {
+    return await predict(env, r, inputFor(r, input));
+  } catch (e) {
+    if (e instanceof Fail && e.code === "tool_paused") return runBackup(env, r, input);
+    throw e;
+  }
+}
+
 export async function runPremium(env: Env, r: Resource, input: Input): Promise<unknown> {
-  const out = await predict(env, r, inputFor(r, input));
+  const out = await render(env, r, input);
   const empty = () => new Fail(502, "model_failed", "The model returned nothing. You were not charged.");
   if (r.category === "llm") {
     // Language models stream tokens, so the output arrives as an array of text pieces.
@@ -141,7 +154,7 @@ export async function runPremium(env: Env, r: Resource, input: Input): Promise<u
   const url = firstUrl(out);
   if (!url) throw empty();
   // Replicate deletes API outputs after an hour. Keep a copy in R2 when the bucket is bound; if that
-  // fails, the call still succeeded, so hand back the Replicate link with its expiry instead.
+  // fails, the call still succeeded, so hand back the host's own link with its expiry instead.
   const stored = await keep(env, r, url);
   // Either way the link expires: Siro serves its copy for RESULT_TTL_DAYS, Replicate's own link lasts an hour.
   const kept = { model: r.name, expiresAt: Math.floor(Date.now() / 1000) + (stored ? RESULT_TTL_SECONDS : 3600) };

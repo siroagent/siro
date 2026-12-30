@@ -35,6 +35,12 @@ interface Env {
   ALERTS?: SendEmail;
   /** Secret, optional: where owner alerts go. */
   ALERT_EMAIL?: string;
+  /** Second host for tools that have one, used while Replicate refuses jobs (worker/backup.ts): "on", anything else = off. */
+  TENSORGRID_BACKUP?: string;
+  /** Secret, optional: private key of the wallet that pays TensorGrid in USDG. It should hold a few dollars and nothing else. */
+  TENSORGRID_WALLET_KEY?: string;
+  /** USD a UTC day the backup may spend. Unset = 1. */
+  TENSORGRID_DAILY_USD?: string;
   /** Secret, optional: Octio API key (prepaid CREDIT). The Octio market data tools are offered only when set. */
   OCTIO_API_KEY?: string;
   /** Paying by burning $SIRO (worker/siropay.ts): "off" (default), "team" (Siro's own wallets only) or "on". */

@@ -43,6 +43,7 @@ export const RATES: Record<string, Rate> = {
   "ideogram-ai/ideogram-4-5": { perCall: 0.06 }, // medium
   "alibaba/qwen-image-3": { perCall: 0.03 },
   "prunaai/z-image-turbo": { perCall: 0.005 }, // about 1 MP at $5 per 1,000 MP
+  "tensorgrid/z-image-turbo": { perCall: 0.0055 }, // the backup host, per image up to 1 MP (read 30 Dec 2026)
   "recraft-ai/recraft-v4.1-svg": { perCall: 0.04 },
 
   // ---- Replicate: video (per second, fixed length and resolution) ----

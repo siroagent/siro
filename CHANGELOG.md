@@ -2,6 +2,10 @@
 
 Dates are UTC.
 
+## 2026-12-30
+
+- Z-Image Turbo has a second host. While Replicate is not taking Siro's jobs, it runs on TensorGrid at the same $0.01, instead of pausing. Siro pays TensorGrid per image over x402, in USDG on Robinhood Chain, up to a daily budget; when that is used up the tool pauses as before. `/v1/resources` names the second host in `backupHost`. Shapes other than 1:1 come out smaller there: 16:9 is 1024 x 576 instead of 1344 x 768.
+
 ## 2026-12-27
 
 - New tool `seedance-2-mini-10s`: Seedance 2.0 Mini at 10 seconds, 480p with sound, for $0.50. The 5 second version stays at $0.25. A longer clip takes longer to render, and a call that passes Siro's 4 minute limit is cancelled and not charged.

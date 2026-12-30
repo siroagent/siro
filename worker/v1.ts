@@ -8,7 +8,8 @@ import { cors } from "hono/cors";
 import { CATEGORIES, RESOURCES, ROUTER, byId, getPayable, toUnits, type Resource } from "../shared/catalog";
 import { bazaarExtension } from "./bazaar";
 import { DOOR_UNITS, doorFor, doorInfo, giveBackDoor, openDoor, takeDoor } from "./doors";
-import { creditPaused, offeredEnv, pausedFail } from "./credit";
+import { backupOn } from "./backup";
+import { offeredEnv, pausedFail, toolPaused } from "./credit";
 import { Fail } from "./fail";
 import { failed } from "./failures";
 import { premiumReady, SLOW_PAYMENT_SECONDS } from "./premium";
@@ -69,6 +70,8 @@ const describe = (env: Env, origin: string, networks: string[]) => (r: (typeof R
   provider: r.provider,
   // Where the work runs: the maker above made the model, this host runs it. "Siro" means Siro's own chain or market reads.
   host: r.via === "replicate" ? "Replicate" : r.via === "gateway" ? "Cloudflare AI Gateway" : r.via === "octio" ? "Octio" : r.provider === "Workers AI" ? "Cloudflare Workers AI" : "Siro",
+  // The host that runs it instead while the first one refuses Siro's jobs.
+  ...(backupOn(env, r) ? { backupHost: r.backup!.host } : {}),
   method: "POST",
   // Every way to pay for this tool. GET takes the same input as query parameters.
   methods: getPayable(r) ? ["POST", "GET"] : ["POST"],
@@ -195,7 +198,7 @@ async function runTool(c: Context<{ Bindings: Env }>, r: Resource, readInput: ()
   if (!treasury(c.env)) return err(c, 503, "payments_not_configured", "Payments are not switched on yet.");
   if (!premiumReady(c.env, r)) return err(c, 503, "not_live", `${r.name} is listed but not switched on yet. Nothing was charged.`);
   // Out of credit at the model host: say so before anything is signed, or before a signed payment is used.
-  if (r.via === "replicate" && (await creditPaused(c.env))) {
+  if (await toolPaused(c.env, r)) {
     const p = pausedFail(r);
     return err(c, p.status, p.code, p.message);
   }
@@ -414,7 +417,7 @@ v1.get("/:id", async (c) => {
     return err(c, 405, "use_post", `Send the paid call as POST /v1/${r.id} with a JSON body. Nothing was charged.`);
   }
   if (!treasury(c.env)) return err(c, 503, "payments_not_configured", "Payments are not switched on yet.");
-  if (r.via === "replicate" && (await creditPaused(c.env))) {
+  if (await toolPaused(c.env, r)) {
     const p = pausedFail(r);
     return err(c, p.status, p.code, p.message);
   }
