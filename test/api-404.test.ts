@@ -3,7 +3,7 @@ import worker from "../worker/index";
 
 // Static-asset responses have immutable headers, like the real ASSETS binding.
 const asset = () => {
-  const res = new Response("<html></html>", { status: 404, headers: { "content-type": "text/html" } });
+  const res = new Response("<html></html>", { status: 404, headers: { "content-type": "text/html", "cache-control": "public, max-age=31536000, immutable" } });
   res.headers.set = () => { throw new TypeError("Can't modify immutable headers."); };
   return res;
 };
