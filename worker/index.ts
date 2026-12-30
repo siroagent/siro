@@ -239,7 +239,10 @@ app.use("*", async (c, next) => {
   await next();
   // Built files are cached for a year. One that is missing for a moment during a deploy must not be, or the browser
   // keeps the 404 and the page stays blank.
-  if (url.pathname.startsWith("/assets/") && c.res.status === 404) c.res = new Response("Not found", { status: 404, headers: { "content-type": "text/plain", "cache-control": "no-store" } });
+  if (url.pathname.startsWith("/assets/") && c.res.status === 404) {
+    c.res = undefined; // Hono copies the old headers, the year of caching included, onto a replaced response
+    c.res = new Response("Not found", { status: 404, headers: { "content-type": "text/plain", "cache-control": "no-store" } });
+  }
 });
 
 app.route("/api", api);

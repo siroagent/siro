@@ -7,8 +7,8 @@ export default defineConfig({
     client: {
       build: {
         rollupOptions: {
-          // "b" gives every file a new address: on 30 Dec 2026 some browsers cached a 404 for the old ones.
-          output: { entryFileNames: "assets/b/[name]-[hash].js", chunkFileNames: "assets/b/[name]-[hash].js", assetFileNames: "assets/b/[name]-[hash][extname]" },
+          // "c" gives every file a new address: on 30 Dec 2026 some browsers cached a 404 for the old ones.
+          output: { entryFileNames: "assets/c/[name]-[hash].js", chunkFileNames: "assets/c/[name]-[hash].js", assetFileNames: "assets/c/[name]-[hash][extname]" },
           input: {
             main: "index.html",
             ask: "ask.html",
