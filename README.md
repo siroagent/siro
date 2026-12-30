@@ -145,3 +145,5 @@ Report vulnerabilities privately: see [SECURITY.md](SECURITY.md). The design ass
 ## License
 
 [MIT](LICENSE)
+
+WalletConnect support uses packages under the [WalletConnect Community License](public/licenses/walletconnect.txt), not MIT. Portions © 2025 Reown, Inc. All Rights Reserved.

@@ -60,6 +60,25 @@
   padding: 14px 18px;
   list-style: none;
 }
+/* Two to a row, so every wallet app shows without scrolling the sheet; the copy key takes a row of its own. */
+.wpick__list--apps {
+  grid-template-columns: 1fr 1fr;
+}
+.wpick__qr {
+  width: min(264px, 100%);
+  margin: 14px auto 0;
+}
+.wpick__qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.wpick__none:focus {
+  outline: none;
+}
+.wpick__list--apps li:last-child {
+  grid-column: 1 / -1;
+}
 .wpick__wallet {
   display: flex;
   align-items: center;

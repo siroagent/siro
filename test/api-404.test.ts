@@ -18,6 +18,12 @@ describe("paths that do not exist", () => {
     expect(await res.json()).toEqual({ error: "not_found" });
   });
 
+  it("never lets a browser keep a missing built file", async () => {
+    const res = await call("/assets/shell-gone.js");
+    expect(res.status).toBe(404);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
   it("leaves other unknown paths to the static 404 page", async () => {
     const res = await call("/nope");
     expect(res.status).toBe(404);
