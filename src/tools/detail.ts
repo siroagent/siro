@@ -3,7 +3,8 @@
 import { doorForTool } from "../season/season";
 import { CATEGORIES, PAY_KEYS, PAY_NETWORKS, RESOURCES, formatPrice, toUnits, isPayKey, logoOf, payNetworkOf, type Field, type PayNetworkKey, type Resource } from "../../shared/catalog";
 import { PayError, agentAccount, agentAddresses, callFree, callResource, forgetResult, connect, connectedWallet, holderInfo, payingAddress, dataNetwork, injectedWallets, liveNetworks, liveNetworkText, liveSelect, netOptions, network, setNetwork, spentToday, type Receipt } from "../lib/pay";
-import { needsWalletApp, pickWallet } from "../lib/walletpick";
+import { hasWallet, pickWallet } from "../lib/walletpick";
+import { isPhone } from "../lib/phone";
 import { FREE_TOOLS, TIERS, discounted, grantKind } from "../../shared/holder";
 import { pickModel } from "../../shared/router";
 import { RESULT_TTL_DAYS } from "../../shared/privacy";
@@ -342,7 +343,6 @@ function wireDeck(r: Resource) {
   };
   if (router) form.addEventListener("input", () => paint());
   const st = { payer: (agentAccount() ? "agent" : "connected") as PayerKind, live: null as boolean | null, busy: false };
-  const hasExtension = () => injectedWallets().length > 0 || !!(window as unknown as { ethereum?: unknown }).ethereum;
   const selected = (): PayNetworkKey => (isPayKey(sel.value) ? sel.value : network());
 
   form.querySelector<HTMLInputElement>(`input[name="payer"][value="${st.payer}"]`)!.checked = true;
@@ -363,14 +363,13 @@ function wireDeck(r: Resource) {
   }
 
   const orBudget = () => (agentAccount() ? "or pay with Budget" : 'or create a <a href="/budget">Budget</a>');
-  /** The pay key opens the wallet app choices instead of paying: my wallet, in a phone browser that has none. */
-  const toWalletApp = () => st.payer === "connected" && st.live !== false && selected() !== "solana" && !connectedWallet() && needsWalletApp();
+  /** The pay key connects first and does not pay: my wallet, in a browser that has none of its own. */
+  const needsConnect = () => st.payer === "connected" && st.live !== false && selected() !== "solana" && !connectedWallet() && !hasWallet();
   const verdict = (): Verdict => {
     if (st.live === false) return { tone: "awaiting", word: "Paused", text: "This tool is paused right now, so it cannot be paid for.", block: true };
     if (st.payer === "connected") {
       if (selected() === "solana") return { tone: "refused", word: "Not on Solana", text: `My wallet pays on EVM networks. Pick another network, ${orBudget()}.`, block: true };
-      if (!connectedWallet() && needsWalletApp()) return { tone: "awaiting", word: "No wallet here", text: `This browser can't reach the wallet on your phone. Open this page inside your wallet app, ${orBudget()}.`, block: false };
-      if (!connectedWallet() && !hasExtension()) return { tone: "refused", word: "No wallet found", text: `This browser has no wallet extension. Install MetaMask or Rabby, ${orBudget()}.`, block: true };
+      if (!connectedWallet() && !hasWallet()) return { tone: "awaiting", word: "No wallet here", text: `${isPhone() ? "This browser can't reach the wallet on your phone by itself. Connect one" : "This browser has no wallet extension. Use WalletConnect with your phone's wallet"}, ${orBudget()}.`, block: false };
       return { tone: "", word: "You sign", text: `Your wallet shows the ${p} payment for you to approve. Budget caps cover the Budget wallet only.`, block: false };
     }
     if (!agentAccount()) return { tone: "refused", word: "No Budget yet", text: 'Create a Budget on this device, or pay with My wallet. <a href="/budget">Open Budget</a>', block: true };
@@ -391,7 +390,7 @@ function wireDeck(r: Resource) {
     }
     const c = connectedWallet();
     const found = injectedWallets().map((w) => esc(w.info.name));
-    who.innerHTML = c ? `${esc(c.name)} <b class="mono">${short(c.address)}</b> connected.` : found.length ? `Connects when you pay: ${either(found)}.` : hasExtension() ? "Connects to your browser wallet when you pay." : needsWalletApp() ? "No wallet in this phone browser." : "No browser wallet found.";
+    who.innerHTML = c ? `${esc(c.name)} <b class="mono">${short(c.address)}</b> connected.` : found.length ? `Connects when you pay: ${either(found)}.` : hasWallet() ? "Connects to your browser wallet when you pay." : "No wallet connected.";
   };
   const paintWhoAndHolder = () => {
     paintWho();
@@ -409,7 +408,7 @@ function wireDeck(r: Resource) {
     const blocked = v.block || st.busy;
     if (blocked) pay.setAttribute("aria-disabled", "true");
     else pay.removeAttribute("aria-disabled");
-    pay.textContent = st.busy ? "Paying and running…" : st.live === false ? "Paused" : toWalletApp() ? "Open in a wallet app" : `Pay ${p} and run`;
+    pay.textContent = st.busy ? "Paying and running…" : st.live === false ? "Paused" : needsConnect() ? "Connect a wallet" : `Pay ${p} and run`;
     // One dark key per screen: the pay key is graphite only while the verdict lets it pay, and the
     // shell keeps the rail's and the dock's Ask aluminium only while that graphite key is in view.
     // A refused key is dashed with its reason written, so Ask takes the dark key back.
@@ -477,7 +476,8 @@ function wireDeck(r: Resource) {
         text = quoted !== null ? `The server quoted ${money(quoted)}, not the listed ${p}. Nothing was signed.` : "Declined. Nothing was signed.";
         break;
       case "sign_rejected":
-        text = "The signature was declined in your wallet. Nothing was paid.";
+        // Anything but a plain no, such as a network the wallet does not offer, keeps its own words.
+        text = /reject|denied|declin|cancel/i.test(pe.message) ? "The signature was declined in your wallet. Nothing was paid." : `${text} Nothing was paid.`;
         break;
       case "not_connected":
         word = "Not connected";
@@ -680,12 +680,21 @@ function wireDeck(r: Resource) {
     if (isPayKey(sel.value)) setNetwork(sel.value);
     paint();
   });
-  // Before the form checks its fields: nothing typed here follows the visitor into the wallet app.
-  pay.addEventListener("click", (e) => {
-    if (st.busy || !toWalletApp()) return;
+  // Before the form checks its fields: connecting needs none of them.
+  pay.addEventListener("click", async (e) => {
+    if (st.busy || !needsConnect()) return;
     e.preventDefault();
-    void pickWallet("");
+    const w = await pickWallet("Connect the wallet that pays. Every payment still asks you there first.");
+    if (!w) return;
+    try {
+      await connect(w);
+      say(`Connected ${w.info.name}. Press Pay when you are ready.`);
+    } catch (err) {
+      toast(`The wallet did not connect: ${sentence(err instanceof Error ? err.message : String(err))}`);
+    }
+    paint();
   });
+  addEventListener("siro:wallet-gone", () => paint());
   // Wallet extensions announce themselves a moment after load; caps can change in Budget in another tab.
   addEventListener("eip6963:announceProvider", () => setTimeout(paint));
   // Android wallet apps can add their provider after the page has loaded.

@@ -201,11 +201,17 @@ if (typeof window !== "undefined") {
 }
 export const injectedWallets = () => [...found.values()];
 
+/** The wallet of a page opened inside a wallet app that does not announce itself. Some only set their own name. */
+export const pageWallet = () => {
+  const w = window as any;
+  return (w.ethereum ?? w.phantom?.ethereum ?? w.bitkeep?.ethereum ?? w.okxwallet) as Provider | undefined;
+};
+
 let connected: { provider: Provider; address: Address; name: string } | null = null;
 export const connectedWallet = () => connected;
 
 export async function connect(w?: Announced) {
-  const p = w?.provider ?? ((window as any).ethereum as Provider | undefined);
+  const p = w?.provider ?? pageWallet();
   if (!p) throw new Error("No browser wallet found. Install MetaMask or Rabby, or pay with Budget.");
   const [address] = (await p.request({ method: "eth_requestAccounts" })) as Address[];
   connected = { provider: p, address, name: w?.info.name ?? "Browser wallet" };
@@ -214,6 +220,8 @@ export async function connect(w?: Announced) {
 export function disconnect() {
   connected = null;
 }
+// The wallet ended its WalletConnect session (src/lib/wc.ts). First, so the pages repaint without it.
+if (typeof window !== "undefined") addEventListener("siro:wallet-gone", disconnect);
 
 async function ensureChain(p: Provider, n: EvmPayKey) {
   const chain = CHAINS[n];

@@ -237,6 +237,9 @@ app.use("*", async (c, next) => {
   // Dotfiles that slip into the build (a macOS .DS_Store lists file names) are never served; .well-known is.
   if (/\/\.(?!well-known\/)/.test(url.pathname)) return c.env.ASSETS.fetch(new URL("/__not-found__", url));
   await next();
+  // Built files are cached for a year. One that is missing for a moment during a deploy must not be, or the browser
+  // keeps the 404 and the page stays blank.
+  if (url.pathname.startsWith("/assets/") && c.res.status === 404) c.res = new Response("Not found", { status: 404, headers: { "content-type": "text/plain", "cache-control": "no-store" } });
 });
 
 app.route("/api", api);
