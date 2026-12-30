@@ -27,6 +27,8 @@ export type Resource = {
   fields: Field[];
   /** Paid upstream that runs it. Absent = Workers AI or Siro's own code. */
   via?: "replicate" | "gateway" | "octio";
+  /** A second host that runs the same model while the first refuses Siro's jobs (worker/backup.ts). */
+  backup?: { host: "TensorGrid"; model: string };
   /** Fixed request fields sent upstream (resolution, duration, quality), so the price stays fixed. */
   params?: Record<string, unknown>;
   /** How the upstream takes a shape: an aspect_ratio string, a "WxH" size, or width + height. */
@@ -203,7 +205,7 @@ const PREMIUM: Resource[] = [
   replicateImage("krea-3", "Krea 3", "krea/krea-3", "0.04", "Krea", "ratio", "Krea's aesthetic model. Natural light and texture.", { resolution: "1k", thinking_mode: "fast" }),
   replicateImage("ideogram-4-5", "Ideogram 4.5", "ideogram-ai/ideogram-4-5", "0.075", "Ideogram", "size", "The model for words in images: logos, posters, covers.", { quality: "medium" }),
   replicateImage("qwen-image-3", "Qwen Image 3", "alibaba/qwen-image-3", "0.04", "Alibaba", "ratio", "Alibaba's image model. Strong multilingual text rendering."),
-  replicateImage("z-image-turbo", "Z-Image Turbo", "prunaai/z-image-turbo", "0.01", "Tongyi", "wh", "Eight-step turbo model. A cent per image.", { output_format: "jpg" }),
+  { ...replicateImage("z-image-turbo", "Z-Image Turbo", "prunaai/z-image-turbo", "0.01", "Tongyi", "wh", "Eight-step turbo model. A cent per image.", { output_format: "jpg" }), backup: { host: "TensorGrid", model: "z-image-turbo" } },
   replicateImage("recraft-vector", "Recraft V4.1 SVG", "recraft-ai/recraft-v4.1-svg", "0.05", "Recraft", "ratio", "Returns an SVG: icons, logos and flat illustrations you can edit."),
 
   // Video. Length and resolution are fixed, so the price is fixed.

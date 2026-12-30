@@ -2,6 +2,8 @@
 // fails at the model, so those tools are paused from the first refusal: a paused tool answers 503 before anything
 // is signed. While paused, a probe every five minutes switches them back on once Replicate takes jobs again.
 import type { Resource } from "../shared/catalog";
+import { alertOwner } from "./alert";
+import { backupBudgetLeft, backupOn } from "./backup";
 import { Fail } from "./fail";
 
 const PAUSED = "replicate_paused";
@@ -9,7 +11,6 @@ const LOW = "replicate_low";
 const PROBE_EVERY_MIN = 5;
 const LOW_EVERY_S = 86_400;
 const PROBE_MODEL = "prunaai/z-image-turbo";
-const FROM = "alerts@siroagent.com";
 
 const nowS = () => Math.floor(Date.now() / 1000);
 
@@ -23,10 +24,16 @@ export async function creditPaused(env: Env): Promise<boolean> {
   }
 }
 
-/** The same env without the Replicate key while paused, so the router, Ask and the catalog leave those tools out. */
+/** The same env without the Replicate key while paused, so the router, Ask and the catalog leave those tools out.
+ *  A tool with a second host stays in until that host's budget for the day is gone. */
 export async function offeredEnv(env: Env): Promise<Env> {
-  return (await creditPaused(env)) ? (Object.create(env, { REPLICATE_API_TOKEN: { value: undefined } }) as Env) : env;
+  if (!(await creditPaused(env))) return env;
+  const off = { value: undefined };
+  return Object.create(env, { REPLICATE_API_TOKEN: off, ...((await backupBudgetLeft(env)) ? {} : { TENSORGRID_BACKUP: off }) }) as Env;
 }
+
+/** Whether a call to this tool must be refused right now: its host is paused and no second host can take it. */
+export const toolPaused = async (env: Env, r: Resource): Promise<boolean> => r.via === "replicate" && (await creditPaused(env)) && !(backupOn(env, r) && (await backupBudgetLeft(env)));
 
 export const pausedFail = (r: Pick<Resource, "name">) =>
   new Fail(503, "tool_paused", `${r.name} is paused: the company that hosts this model is not taking Siro's jobs right now. It comes back on its own once it does. You were not charged.`);
@@ -74,27 +81,4 @@ export async function probeCredit(env: Env, at = Date.now()): Promise<void> {
   if (job?.urls?.cancel) await fetch(job.urls.cancel, { method: "POST", headers, signal: AbortSignal.timeout(10_000) }).catch(() => {});
   const { meta } = await env.DB.prepare("DELETE FROM settings WHERE key = ?1").bind(PAUSED).run();
   if (meta.changes) await alertOwner(env, "Siro: Replicate tools are back on", "Replicate accepts jobs again, so Siro switched its image, video and audio tools back on.");
-}
-
-/** A plain-text email to the owner through Cloudflare Email Routing. Without the binding or address it is only logged. */
-async function alertOwner(env: Env, subject: string, text: string): Promise<void> {
-  if (!env.ALERTS || !env.ALERT_EMAIL) return console.error(JSON.stringify({ event: "alert_not_sent", subject }));
-  try {
-    const { EmailMessage } = await import("cloudflare:email");
-    const raw = [
-      `From: Siro <${FROM}>`,
-      `To: <${env.ALERT_EMAIL}>`,
-      `Subject: ${subject}`,
-      `Message-ID: <${crypto.randomUUID()}@siroagent.com>`,
-      `Date: ${new Date().toUTCString()}`,
-      "MIME-Version: 1.0",
-      "Content-Type: text/plain; charset=utf-8",
-      "",
-      text.replace(/\r?\n/g, "\r\n"),
-    ].join("\r\n");
-    await env.ALERTS.send(new EmailMessage(FROM, env.ALERT_EMAIL, raw));
-    console.log(JSON.stringify({ event: "alert_sent", subject }));
-  } catch (e) {
-    console.error(JSON.stringify({ event: "alert_failed", subject, err: String(e).slice(0, 200) }));
-  }
 }
