@@ -1,4 +1,4 @@
-// A second host for an image tool while Replicate refuses Siro's jobs. TensorGrid sells the same open model over
+// A second host for an image tool while Replicate refuses Siro's jobs. TensorGrid sells the same model over
 // x402, so Siro pays per image in USDG on Robinhood Chain from a small wallet that holds nothing else.
 // Off unless TENSORGRID_BACKUP is "on" and the wallet key is set.
 import { privateKeyToAccount } from "viem/accounts";
@@ -9,12 +9,12 @@ import { Fail } from "./fail";
 import { meterOf } from "./meter";
 
 const API = "https://api.tensorgrid.run/api/v1/x402/";
-/** The most Siro signs for one image. TensorGrid charges 5,500; a higher price is refused, not paid. */
-const MAX_UNITS = 6_000;
+/** The most Siro signs for one image, per model. TensorGrid charges 5,500 and 33,000; a higher price is refused, not paid. */
+const MAX_UNITS: Record<string, number> = { "z-image-turbo": 6_000, "flux-2-pro": 36_000 };
 const DEFAULT_DAILY_USD = 1;
 const DEADLINE_MS = 80_000;
 const SPENT = "backup_spent:";
-const SIZE_OF: Record<string, string> = { "1:1": "square_hd", "16:9": "landscape_16_9", "9:16": "portrait_16_9", "4:3": "landscape_4_3", "3:4": "portrait_4_3" };
+const SIZE_OF: Record<string, string> = { "1:1": "square_hd", "16:9": "landscape_16_9_hd", "9:16": "portrait_16_9", "4:3": "landscape_4_3", "3:4": "portrait_4_3" };
 
 const spentKey = () => SPENT + new Date().toISOString().slice(0, 10);
 
@@ -23,18 +23,23 @@ function dailyUnits(env: Env): number {
   return usd > 0 ? Math.round(usd * 1e6) : 0;
 }
 
-/** Whether this tool has a second host that is switched on. */
-export const backupOn = (env: Env, r: Resource): boolean => !!r.backup && env.TENSORGRID_BACKUP === "on" && /^0x[0-9a-f]{64}$/i.test(env.TENSORGRID_WALLET_KEY ?? "");
+const maxUnits = (r: Resource): number => MAX_UNITS[r.backup?.model ?? ""] ?? Infinity;
 
-/** Whether today's budget still covers one more image. An unreadable database counts as no. */
-export async function backupBudgetLeft(env: Env): Promise<boolean> {
+/** Whether this tool has a second host that is switched on, with a daily budget that covers at least one image. */
+export const backupOn = (env: Env, r: Resource): boolean => maxUnits(r) <= dailyUnits(env) && env.TENSORGRID_BACKUP === "on" && /^0x[0-9a-f]{64}$/i.test(env.TENSORGRID_WALLET_KEY ?? "");
+
+/** What is left of today's budget, in USD. An unreadable database counts as nothing left. */
+export async function backupUsdLeft(env: Env): Promise<number> {
   try {
     const row = await env.DB.prepare("SELECT value FROM settings WHERE key = ?1").bind(spentKey()).first<{ value: string }>();
-    return Number(row?.value ?? 0) + MAX_UNITS <= dailyUnits(env);
+    return Math.max(0, dailyUnits(env) - Number(row?.value ?? 0)) / 1e6;
   } catch {
-    return false;
+    return 0;
   }
 }
+
+/** Whether today's budget still covers one more image from this tool. */
+export const backupBudgetLeft = async (env: Env, r: Resource): Promise<boolean> => maxUnits(r) <= Math.round((await backupUsdLeft(env)) * 1e6);
 
 /** Counts a payment before it is signed, in one statement, so calls at the same moment cannot pass the budget. */
 async function reserve(env: Env, units: number): Promise<boolean> {
@@ -78,8 +83,8 @@ export async function runBackup(env: Env, r: Resource, input: { prompt?: unknown
         fetch: within,
         approve: async (req) => {
           const units = Number(req.amount);
-          if (units > MAX_UNITS) {
-            await closeToday(env, `TensorGrid asked $${req.usd} for one image. Siro pays at most $${MAX_UNITS / 1e6}.`);
+          if (!(units <= maxUnits(r))) {
+            await closeToday(env, `TensorGrid asked $${req.usd} for one ${r.name} image. Siro pays at most $${maxUnits(r) / 1e6}.`);
             throw outOfBudget(r);
           }
           if (!(await reserve(env, units))) throw outOfBudget(r);

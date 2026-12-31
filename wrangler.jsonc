@@ -39,7 +39,7 @@
     "SIRO_PAY": "on",
     // USD a week Siro covers for calls paid in $SIRO, from the trading-fee share that used to buy and burn.
     "SIRO_PAY_WEEKLY_USD": "5",
-    // Z-Image Turbo runs on TensorGrid while Replicate refuses jobs (worker/backup.ts). Spends at most TENSORGRID_DAILY_USD a UTC day.
+    // Z-Image Turbo and FLUX.2 Pro run on TensorGrid while Replicate refuses jobs (worker/backup.ts). Spends at most TENSORGRID_DAILY_USD a UTC day.
     "TENSORGRID_BACKUP": "on",
     "TENSORGRID_DAILY_USD": "1",
     // Public half of mcp-registry/key.pem: proves to the official MCP Registry that we own siroagent.com.
