@@ -12,4 +12,15 @@ describe("tool count in static copy", () => {
     expect(read("index.html")).toContain(`>${RESOURCES.length} tools from $`);
     expect(RESOURCES.some((r) => r.id === "llm-auto")).toBe(false);
   });
+
+  it("matches the split by host on the Docs page", () => {
+    const replicate = RESOURCES.filter((r) => r.via === "replicate").length;
+    const gateway = RESOURCES.filter((r) => r.via === "gateway").length;
+    const workersAi = RESOURCES.filter((r) => r.provider === "Workers AI").length;
+    const docs = read("docs.html");
+    expect(docs).toContain(`${replicate} tools run on <a href="https://replicate.com"`);
+    expect(docs).toContain(`, ${workersAi} on <a href="https://developers.cloudflare.com/workers-ai/"`);
+    expect(docs).toContain(`, ${gateway} (Claude and Gemini text) go to their makers`);
+    expect(docs).toContain(`the other ${RESOURCES.length - replicate - gateway - workersAi} are Siro's own tools`);
+  });
 });
