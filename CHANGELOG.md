@@ -2,6 +2,12 @@
 
 Dates are UTC.
 
+## 2026-12-31
+
+- New tool `deepseek-v4-1-flash-thinking`: DeepSeek V4.1 Flash with reasoning switched on, for $0.02. The answer can be up to 4,096 tokens, and thinking has its own room, so a long thought does not cut the answer short. If it still comes back empty, the call is not charged.
+- `deepseek-v4-1-flash` now names the 1214 version of the model. Cloudflare had already moved calls to the older 1017 version over to it. The price stays $0.007 and reasoning stays off.
+- `llm-auto` with `tier: "balanced"` now picks the new tool, because it is the cheapest in that tier. GLM 5.3 at $0.025 was the pick before; send `maker: "zai"` to keep it.
+
 ## 2026-12-30
 
 - `/siro` lists the team's main wallets on Robinhood Chain and what each holds, the team's FOMO account (`0xaff3…3eFE`, 5,635,515 $SIRO, bought 3 December) included. That account was missing until Meowtrader pointed it out.

@@ -292,7 +292,13 @@ export const RESOURCES: Resource[] = [
   llm("glm-5-3", "GLM 5.3", "@cf/zai-org/glm-5.3", "0.025", "Z.ai's frontier model. Careful writing and multi-step planning.", ["reasoning", "writing"]),
   llm("qwen-3-8", "Qwen 3.8 27B", "@cf/qwen/qwen3.8-27b", "0.015", "Alibaba's dense 27B. Fast, multilingual, solid at code.", ["multilingual", "code"]),
   llm("gpt-oss-120b", "GPT-OSS 120B", "@cf/openai/gpt-oss-120b", "0.006", "OpenAI's open-weight 120B. Reasoning at a low price.", ["reasoning"]),
-  llm("deepseek-v4-1-flash", "DeepSeek V4.1 Flash", "@cf/deepseek-ai/deepseek-v4.1-flash-1017", "0.007", "Quick DeepSeek for everyday questions and drafts.", ["fast"]),
+  llm("deepseek-v4-1-flash", "DeepSeek V4.1 Flash", "@cf/deepseek-ai/deepseek-v4.1-flash-1214", "0.007", "Quick DeepSeek for everyday questions and drafts.", ["fast"]),
+  {
+    ...llm("deepseek-v4-1-flash-thinking", "DeepSeek V4.1 Flash Thinking", "@cf/deepseek-ai/deepseek-v4.1-flash-1214", "0.02", "DeepSeek that reasons before it answers. For math, logic, code and longer plans.", ["reasoning", "math", "code"]),
+    fields: [PROMPT, SYSTEM, { ...MAX_TOKENS, description: "Output cap, thinking not included. 4096 at most, 2048 by default.", max: 4096, example: 2048 }],
+    params: { reasoning_effort: "low" }, // "high" spent 8,192 tokens thinking on one test prompt and answered nothing
+    think: 4096,
+  },
   llm("llama-4-scout", "Llama 4 Scout", "@cf/meta/llama-4-scout-17b-16e-instruct", "0.006", "Meta's multimodal MoE. Good general assistant.", ["general"]),
   llm("gemma-4", "Gemma 4 26B", "@cf/google/gemma-4-26b-a4b-it", "0.002", "Google's open model. The cheapest LLM in this catalog.", ["cheap", "fast"]),
 
@@ -736,6 +742,7 @@ const MAKER: Record<string, string> = {
   "eleven-music": "elevenlabs",
   "minimax-music": "minimax",
   "deepseek-v4-1-flash": "deepseek",
+  "deepseek-v4-1-flash-thinking": "deepseek",
   "glm-5-3": "zai",
   "qwen-3-8": "qwen",
   "gpt-oss-120b": "openai",

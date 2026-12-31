@@ -65,7 +65,7 @@ export const RATES: Record<string, Rate> = {
   "@cf/zai-org/glm-5.3": { inPerM: 1.4, outPerM: 4.4 },
   "@cf/qwen/qwen3.8-27b": { inPerM: 0.45, outPerM: 3.2 },
   "@cf/openai/gpt-oss-120b": { inPerM: 0.35, outPerM: 0.75 },
-  "@cf/deepseek-ai/deepseek-v4.1-flash-1017": { inPerM: 0.3, outPerM: 1.2 },
+  "@cf/deepseek-ai/deepseek-v4.1-flash-1214": { inPerM: 0.3, outPerM: 1.2 },
   "@cf/meta/llama-4-scout-17b-16e-instruct": { inPerM: 0.27, outPerM: 0.85 },
   "@cf/google/gemma-4-26b-a4b-it": { inPerM: 0.1, outPerM: 0.3 },
   // Translation reports no tokens: the fallback prices the input cap both ways.
