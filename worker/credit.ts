@@ -3,7 +3,7 @@
 // is signed. While paused, a probe every five minutes switches them back on once Replicate takes jobs again.
 import type { Resource } from "../shared/catalog";
 import { alertOwner } from "./alert";
-import { backupBudgetLeft, backupOn } from "./backup";
+import { backupBudgetLeft, backupOn, backupUsdLeft } from "./backup";
 import { Fail } from "./fail";
 
 const PAUSED = "replicate_paused";
@@ -25,15 +25,15 @@ export async function creditPaused(env: Env): Promise<boolean> {
 }
 
 /** The same env without the Replicate key while paused, so the router, Ask and the catalog leave those tools out.
- *  A tool with a second host stays in until that host's budget for the day is gone. */
+ *  A tool with a second host stays in while what is left of that host's budget for the day covers one more call. */
 export async function offeredEnv(env: Env): Promise<Env> {
   if (!(await creditPaused(env))) return env;
   const off = { value: undefined };
-  return Object.create(env, { REPLICATE_API_TOKEN: off, ...((await backupBudgetLeft(env)) ? {} : { TENSORGRID_BACKUP: off }) }) as Env;
+  return Object.create(env, { REPLICATE_API_TOKEN: off, TENSORGRID_DAILY_USD: { value: String(await backupUsdLeft(env)) } }) as Env;
 }
 
 /** Whether a call to this tool must be refused right now: its host is paused and no second host can take it. */
-export const toolPaused = async (env: Env, r: Resource): Promise<boolean> => r.via === "replicate" && (await creditPaused(env)) && !(backupOn(env, r) && (await backupBudgetLeft(env)));
+export const toolPaused = async (env: Env, r: Resource): Promise<boolean> => r.via === "replicate" && (await creditPaused(env)) && !(backupOn(env, r) && (await backupBudgetLeft(env, r)));
 
 export const pausedFail = (r: Pick<Resource, "name">) =>
   new Fail(503, "tool_paused", `${r.name} is paused: the company that hosts this model is not taking Siro's jobs right now. It comes back on its own once it does. You were not charged.`);

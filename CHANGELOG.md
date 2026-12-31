@@ -7,6 +7,7 @@ Dates are UTC.
 - New tool `deepseek-v4-1-flash-thinking`: DeepSeek V4.1 Flash with reasoning switched on, for $0.02. The answer can be up to 4,096 tokens, and thinking has its own room, so a long thought does not cut the answer short. If it still comes back empty, the call is not charged.
 - `deepseek-v4-1-flash` now names the 1214 version of the model. Cloudflare had already moved calls to the older 1017 version over to it. The price stays $0.007 and reasoning stays off.
 - `llm-auto` with `tier: "balanced"` now picks the new tool, because it is the cheapest in that tier. GLM 5.3 at $0.025 was the pick before; send `maker: "zai"` to keep it.
+- FLUX.2 Pro has a second host too. While Replicate is not taking Siro's jobs, it runs on TensorGrid at the same $0.04, from the same daily budget as Z-Image Turbo. 16:9 images from TensorGrid are now 1344 x 768, the size Siro gives normally; 9:16, 4:3 and 3:4 still come out smaller.
 
 ## 2026-12-30
 

@@ -201,7 +201,7 @@ const PREMIUM: Resource[] = [
   replicateImage("seedream-5-lite", "Seedream 5.0 Lite", "bytedance/seedream-5-lite", "0.045", "ByteDance", "ratio", "Fast Seedream for drafts and variations.", { size: "2K", output_format: "jpeg" }),
   replicateImage("grok-imagine-image-2", "Grok Imagine Image 2", "xai/grok-imagine-image-2", "0.05", "xAI", "ratio", "xAI's image model. Bold, playful compositions.", { resolution: "1k", quality: "low" }),
   replicateImage("flux-3", "FLUX 3", "black-forest-labs/flux-3-image", "0.06", "Black Forest Labs", "ratio", "Black Forest Labs' newest FLUX at one megapixel.", { resolution: "1k", output_format: "webp" }),
-  replicateImage("flux-2-pro", "FLUX.2 Pro", "black-forest-labs/flux-2-pro", "0.04", "Black Forest Labs", "ratio", "FLUX.2 Pro. Photoreal product and brand shots.", { resolution: "1 MP", output_format: "webp" }),
+  { ...replicateImage("flux-2-pro", "FLUX.2 Pro", "black-forest-labs/flux-2-pro", "0.04", "Black Forest Labs", "ratio", "FLUX.2 Pro. Photoreal product and brand shots.", { resolution: "1 MP", output_format: "webp" }), backup: { host: "TensorGrid", model: "flux-2-pro" } },
   replicateImage("krea-3", "Krea 3", "krea/krea-3", "0.04", "Krea", "ratio", "Krea's aesthetic model. Natural light and texture.", { resolution: "1k", thinking_mode: "fast" }),
   replicateImage("ideogram-4-5", "Ideogram 4.5", "ideogram-ai/ideogram-4-5", "0.075", "Ideogram", "size", "The model for words in images: logos, posters, covers.", { quality: "medium" }),
   replicateImage("qwen-image-3", "Qwen Image 3", "alibaba/qwen-image-3", "0.04", "Alibaba", "ratio", "Alibaba's image model. Strong multilingual text rendering."),
