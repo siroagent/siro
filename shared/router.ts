@@ -19,6 +19,7 @@ export const MODEL_INFO: Record<string, { tier: Tier; maker: Exclude<Maker, "any
   "claude-haiku-4-5": { tier: "fast", maker: "anthropic", openWeight: false },
   "gpt-5-6-luna": { tier: "fast", maker: "openai", openWeight: false },
   "gemini-3-5-flash": { tier: "fast", maker: "google", openWeight: false },
+  "deepseek-v4-1-flash-thinking": { tier: "balanced", maker: "deepseek", openWeight: true },
   "glm-5-3": { tier: "balanced", maker: "zai", openWeight: true },
   "claude-sonnet-5": { tier: "balanced", maker: "anthropic", openWeight: false },
   "gpt-5-6-terra": { tier: "balanced", maker: "openai", openWeight: false },

@@ -138,13 +138,13 @@ const MODEL_OPTS: Record<string, Record<string, unknown>> = {
   "@cf/zai-org/glm-5.3": { reasoning_effort: "low" },
   "@cf/google/gemma-4-26b-a4b-it": { chat_template_kwargs: { enable_thinking: false } },
   "@cf/openai/gpt-oss-120b": { reasoning_effort: "low" },
-  // V4.1 Flash thinks until max_tokens runs out (even at "low"), leaving an empty answer.
-  "@cf/deepseek-ai/deepseek-v4.1-flash-1017": { reasoning_effort: "none" },
+  // Thinking is its own tool, with room for it in the token cap; here it would eat the answer's.
+  "@cf/deepseek-ai/deepseek-v4.1-flash-1214": { reasoning_effort: "none" },
 };
 
-async function chat(env: Env, model: string, system: string | undefined, prompt: string, maxTokens = 1024) {
+async function chat(env: Env, model: string, system: string | undefined, prompt: string, maxTokens = 1024, opts = MODEL_OPTS[model]) {
   const messages = [...(system ? [{ role: "system", content: system }] : []), { role: "user", content: prompt }];
-  const out = await ai(env, model, { messages, max_tokens: maxTokens, ...MODEL_OPTS[model] });
+  const out = await ai(env, model, { messages, max_tokens: maxTokens, ...opts });
   const text = textOf(out).trim();
   if (!text) throw new Fail(502, "empty_answer", "The model returned an empty answer. You were not charged.");
   return { text, usage: out?.usage ?? null };
@@ -260,7 +260,7 @@ export async function execute(env: Env, r: Resource, input: Input): Promise<unkn
   if (r.via) return runPremium(env, r, input);
 
   if (r.category === "llm") {
-    const { text, usage } = await chat(env, r.model!, input.system as string | undefined, input.prompt as string, (input.max_tokens as number) ?? 1024);
+    const { text, usage } = await chat(env, r.model!, input.system as string | undefined, input.prompt as string, ((input.max_tokens as number) ?? (r.think ? 2048 : 1024)) + (r.think ?? 0), r.params);
     return { text, model: r.name, usage };
   }
 
