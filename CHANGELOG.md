@@ -2,6 +2,12 @@
 
 Dates are UTC.
 
+## 2027-01-01
+
+- New tool `grok-4-7`: xAI's Grok 4.7 for $0.07, through Cloudflare AI Gateway like the Claude and Gemini models. Reasoning runs at the low setting and is never returned, only the answer. The answer can be up to 2,048 tokens, as with the other language models.
+- The price covers Grok's reasoning, which is billed as output but counted outside the output cap, so the cap cannot hold it back. $0.07 pays for the full answer plus 5,120 reasoning tokens, more than the most a low-setting answer used in testing.
+- `llm-auto` with `tier: "frontier"` now has a fourth model to pick from, and Grok takes Claude Opus 5.5's place on the retry ladder when the cheapest pick fails a check, since it is cheaper. Send `maker: "xai"` to ask for Grok itself; `maker` takes `xai` from now on.
+
 ## 2026-12-31
 
 - New tool `deepseek-v4-1-flash-thinking`: DeepSeek V4.1 Flash with reasoning switched on, for $0.02. The answer can be up to 4,096 tokens, and thinking has its own room, so a long thought does not cut the answer short. If it still comes back empty, the call is not charged.

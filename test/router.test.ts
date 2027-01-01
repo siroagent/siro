@@ -80,7 +80,7 @@ describe("pickSummary", () => {
   it("names the pick and the most expensive model that also fitted", () => {
     const s = pickSummary(pickModel({ tier: "frontier" }));
     expect(s.tier).toBe("frontier");
-    expect(s.consideredModels).toBe(3);
+    expect(s.consideredModels).toBe(4);
     expect(s.mostExpensiveFit?.priceUsd).toBeGreaterThan(s.priceUsd);
   });
 

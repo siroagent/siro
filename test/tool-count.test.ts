@@ -20,7 +20,7 @@ describe("tool count in static copy", () => {
     const docs = read("docs.html");
     expect(docs).toContain(`${replicate} tools run on <a href="https://replicate.com"`);
     expect(docs).toContain(`, ${workersAi} on <a href="https://developers.cloudflare.com/workers-ai/"`);
-    expect(docs).toContain(`, ${gateway} (Claude and Gemini text) go to their makers`);
+    expect(docs).toContain(`, ${gateway} (Claude, Gemini and Grok text) go to their makers`);
     expect(docs).toContain(`the other ${RESOURCES.length - replicate - gateway - workersAi} are Siro's own tools`);
   });
 });

@@ -26,6 +26,9 @@ export const RATES: Record<string, Rate> = {
   "anthropic/claude-haiku-4.5": { inPerM: 1.05, outPerM: 5.25 },
   "google/gemini-3.1-pro": { inPerM: 2.1, outPerM: 12.6 }, // prompts are capped far below the 200k tier
   "google/gemini-3.5-flash": { inPerM: 1.575, outPerM: 9.45 },
+  // Reasoning tokens are billed as output and are reported outside completion_tokens; worker/gateway.ts adds them in.
+  // Cached input is cheaper ($0.50 per 1M), which this ignores, so a cost is never understated.
+  "xai/grok-4.7": { inPerM: 2.1, outPerM: 6.3 },
 
   // ---- Replicate: images, at the settings in shared/catalog.ts ----
   "google/nano-banana-pro": { perCall: 0.15 }, // 1K
