@@ -133,7 +133,7 @@ const frontier = (id: string, name: string, model: string, inPerM: number, outPe
 
 /** Claude and Gemini run through Cloudflare AI Gateway, which takes each maker's own request format (worker/gateway.ts).
  *  Replicate retired these models; the token prices are the same. */
-const gateway = (id: string, name: string, model: string, inPerM: number, outPerM: number, provider: "Anthropic" | "Google", params: Record<string, unknown>, summary: string, tags: string[] = [], think = 0): Resource => {
+const gateway = (id: string, name: string, model: string, inPerM: number, outPerM: number, provider: "Anthropic" | "Google" | "xAI", params: Record<string, unknown>, summary: string, tags: string[] = [], think = 0): Resource => {
   const { keys: _, ...r } = frontier(id, name, model, inPerM, outPerM, provider, { max: "" }, params, summary, tags, think);
   return { ...r, via: "gateway" };
 };
@@ -189,6 +189,9 @@ const PREMIUM: Resource[] = [
   frontier("gpt-5-6-luna", "GPT-5.6 Luna", "openai/gpt-5.6-luna", 1, 6, "OpenAI", OPENAI, { reasoning_effort: "none" }, "OpenAI's small GPT-5.6. Fast and cheap for everyday calls.", ["fast", "cheap"]),
   gateway("gemini-3-1-pro", "Gemini 3.1 Pro", "google/gemini-3.1-pro", 2, 12, "Google", { thinkingLevel: "low" }, "Google's top Gemini for careful reasoning.", ["reasoning", "long context"]),
   gateway("gemini-3-5-flash", "Gemini 3.5 Flash", "google/gemini-3.5-flash", 1.5, 9, "Google", { thinkingLevel: "minimal" }, "The quick Gemini, for short answers at a low price.", ["fast"]),
+  // Grok's reasoning is billed as output but sits outside the output cap, so the cap cannot hold it back: think is
+  // what the price covers it up to (5,120 tokens, above the most a low-effort answer used in testing), not extra cap.
+  gateway("grok-4-7", "Grok 4.7", "xai/grok-4.7", 2, 6, "xAI", { reasoning_effort: "low" }, "xAI's frontier model for coding, agentic work and knowledge questions.", ["reasoning", "code"], 5120),
 
   // Image
   replicateImage("nano-banana-pro", "Nano Banana Pro", "google/nano-banana-pro", "0.18", "Google", "ratio", "Google's top Nano Banana. Realism and legible text.", { resolution: "1K", output_format: "jpg" }),
@@ -687,7 +690,7 @@ export const ROUTER: Resource = {
     { ...SYSTEM_P },
     MAX_TOKENS,
     { name: "tier", type: "enum", description: "fast (small, quick models), balanced (strong general reasoning) or frontier (each maker's top model). fast by default.", options: ["fast", "balanced", "frontier"], example: "fast" },
-    { name: "maker", type: "enum", description: "Only models from this maker, or open-weight models only. any by default.", options: ["any", "anthropic", "openai", "google", "deepseek", "meta", "zai", "alibaba", "open-weight"], example: "any" },
+    { name: "maker", type: "enum", description: "Only models from this maker, or open-weight models only. any by default.", options: ["any", "anthropic", "openai", "google", "xai", "deepseek", "meta", "zai", "alibaba", "open-weight"], example: "any" },
     { name: "max_price", type: "string", description: "The most you will pay for this call in USD, such as 0.03. The pick never goes above it.", max: 12, example: "0.03" },
     { name: "must_include", type: "string", description: "Check: words or phrases the answer must contain, comma-separated. If it fails, Siro retries a stronger model at its own cost.", max: 500, example: "risk, price" },
     { name: "min_chars", type: "number", description: "Check: the answer must be at least this many characters.", max: 20000, example: 200 },
@@ -715,6 +718,7 @@ const MAKER: Record<string, string> = {
   "gpt-image-2-6-flare": "openai",
   "gpt-image-2": "openai",
   "gemini-3-1-pro": "gemini",
+  "grok-4-7": "grok",
   "gemini-3-5-flash": "gemini",
   "nano-banana-pro": "gemini",
   "nano-banana-2-1": "gemini",

@@ -5,7 +5,7 @@ import { RESOURCES, toUnits, type Resource } from "./catalog";
 
 export const TIERS = ["fast", "balanced", "frontier"] as const;
 export type Tier = (typeof TIERS)[number];
-export const MAKERS = ["any", "anthropic", "openai", "google", "deepseek", "meta", "zai", "alibaba", "open-weight"] as const;
+export const MAKERS = ["any", "anthropic", "openai", "google", "xai", "deepseek", "meta", "zai", "alibaba", "open-weight"] as const;
 export type Maker = (typeof MAKERS)[number];
 
 /** Siro's grouping of its language models, from how each maker positions the model (small and quick, strong
@@ -26,6 +26,7 @@ export const MODEL_INFO: Record<string, { tier: Tier; maker: Exclude<Maker, "any
   "claude-opus-5-5": { tier: "frontier", maker: "anthropic", openWeight: false },
   "gpt-5-6-sol": { tier: "frontier", maker: "openai", openWeight: false },
   "gemini-3-1-pro": { tier: "frontier", maker: "google", openWeight: false },
+  "grok-4-7": { tier: "frontier", maker: "xai", openWeight: false },
 };
 
 export class PickError extends Error {

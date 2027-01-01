@@ -11,6 +11,10 @@ const gemini = (text: string, finishReason = "STOP") => ({
   usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 20, thoughtsTokenCount: 30 },
 });
 const envWith = (run: (...a: any[]) => Promise<unknown>) => ({ AI: { run } }) as unknown as Env;
+const grok = (content: string | null, extra: Record<string, unknown> = {}, reasoning = 300) => ({
+  choices: [{ message: { role: "assistant", content, reasoning_content: "private thinking", ...extra }, finish_reason: "stop" }],
+  usage: { prompt_tokens: 1000, completion_tokens: 200, total_tokens: 1500, completion_tokens_details: { reasoning_tokens: reasoning } },
+});
 
 describe("requests", () => {
   it("adds Opus 5.5's thinking room on top of the caller's max_tokens and prices it in", () => {
@@ -23,6 +27,18 @@ describe("requests", () => {
   it("switches Sonnet 5's thinking off so the cap is all answer, and sends Haiku 4.5 no effort", () => {
     expect(gatewayInput(tool("claude-sonnet-5"), { prompt: "hi", max_tokens: 2048 })).toMatchObject({ max_tokens: 2048, thinking: { type: "disabled" } });
     expect(gatewayInput(tool("claude-haiku-4-5"), { prompt: "hi", system: "Be brief." })).toEqual({ max_tokens: 1024, system: "Be brief.", messages: [{ role: "user", content: "hi" }] });
+  });
+
+  it("sends Grok the caller's cap alone, since its reasoning is counted outside that cap", () => {
+    const r = tool("grok-4-7");
+    expect(gatewayInput(r, { prompt: "hi", max_tokens: 2048, system: "Be brief." })).toEqual({
+      reasoning_effort: "low",
+      max_completion_tokens: 2048,
+      messages: [{ role: "system", content: "Be brief." }, { role: "user", content: "hi" }],
+    });
+    expect(gatewayInput(r, { prompt: "hi" }).max_completion_tokens).toBe(1024);
+    // The price has to cover the answer cap plus the reasoning the cap cannot hold back.
+    expect(costOf(r.model!, { inTokens: 6000, outTokens: 2048 + r.think! })).toBeLessThanOrEqual(Number(r.price));
   });
 
   it("gives Gemini room to think, but never more tokens than the price covers", () => {
@@ -43,12 +59,25 @@ describe("answers", () => {
     expect(readAnswer(tool("gemini-3-1-pro"), gemini("Hello"))).toMatchObject({ text: "Hello", refused: false, outTokens: 50 });
   });
 
+  it("never returns Grok's reasoning, and bills it as output", () => {
+    const a = readAnswer(tool("grok-4-7"), grok("Hello"));
+    expect(a).toMatchObject({ text: "Hello", refused: false, inTokens: 1000, outTokens: 500 });
+    expect(a.text).not.toContain("private thinking");
+    expect(readAnswer(tool("grok-4-7"), grok(null, { refusal: "I can't help with that." })).refused).toBe(true);
+  });
+
   it("returns the text, records the cost and keeps the gateway from logging the prompt", async () => {
     const run = vi.fn(async (..._a: any[]) => claude("Hello"));
     const m = new Meter();
     expect(await runGateway(metered(envWith(run), m), tool("claude-haiku-4-5"), { prompt: "hi" })).toEqual({ text: "Hello", model: "Claude Haiku 4.5" });
     expect(run.mock.calls[0][2]).toMatchObject({ gateway: { collectLog: false } });
     expect(m.units()).toBe(3675);
+  });
+
+  it("does not charge Grok's caller for a refusal or an empty answer", async () => {
+    const r = tool("grok-4-7");
+    await expect(runGateway(envWith(async () => grok(null, { refusal: "no" })), r, { prompt: "hi" })).rejects.toMatchObject({ status: 422 });
+    await expect(runGateway(envWith(async () => grok("")), r, { prompt: "hi" })).rejects.toMatchObject({ code: "empty_answer" });
   });
 
   it("does not charge for a refusal, an empty answer or a failed call", async () => {

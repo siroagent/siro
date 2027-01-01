@@ -1,4 +1,4 @@
-// Claude and Gemini text models, through Cloudflare AI Gateway on the AI binding and paid from the account's credits.
+// Claude, Gemini and Grok text models, through Cloudflare AI Gateway on the AI binding and paid from the account's credits.
 // Same contract as run.ts: throw Fail for anything that should not be charged.
 import type { Resource } from "../shared/catalog";
 import { RATES } from "../shared/costs";
@@ -24,6 +24,15 @@ function geminiCap(r: Resource, cap: number, text: string): number {
 export function gatewayInput(r: Resource, input: Input): Record<string, unknown> {
   const system = input.system as string | undefined;
   const cap = (input.max_tokens as number) ?? 1024;
+  if (r.provider === "xAI") {
+    // Chat Completions. Grok's reasoning is billed as output but counted outside max_completion_tokens, so the cap is
+    // the answer alone and r.think is only what the price allows the reasoning on top of it.
+    return {
+      ...r.params,
+      max_completion_tokens: cap,
+      messages: [...(system ? [{ role: "system", content: system }] : []), { role: "user", content: input.prompt }],
+    };
+  }
   if (r.provider === "Anthropic") {
     // Opus 5.5 always thinks and its cap counts the thinking, so it gets headroom on top of the caller's answer budget.
     return { ...r.params, max_tokens: cap + (r.think ?? 0), ...(system ? { system } : {}), messages: [{ role: "user", content: input.prompt }] };
@@ -37,9 +46,20 @@ export function gatewayInput(r: Resource, input: Input): Record<string, unknown>
 
 type Answer = { text: string; refused: boolean; inTokens?: number; outTokens?: number };
 
-/** The answer text and billed tokens from either maker's response. Thinking is billed as output by both. */
+/** The answer text and billed tokens from each maker's response. Thinking is billed as output by all three. */
 export function readAnswer(r: Resource, out: any): Answer {
   const join = (parts: any[] | undefined, keep: (p: any) => boolean) => (parts ?? []).filter(keep).map((p) => p.text ?? "").join("").trim();
+  if (r.provider === "xAI") {
+    const m = out?.choices?.[0]?.message;
+    const u = out?.usage;
+    return {
+      // content only: reasoning_content is Grok's private thinking and is never returned.
+      text: String(m?.content ?? "").trim(),
+      refused: !!m?.refusal,
+      inTokens: u?.prompt_tokens,
+      outTokens: u?.completion_tokens == null ? undefined : u.completion_tokens + (u.completion_tokens_details?.reasoning_tokens ?? 0),
+    };
+  }
   if (r.provider === "Anthropic") {
     return {
       text: join(out?.content, (b) => b?.type === "text"),
