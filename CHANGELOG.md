@@ -5,6 +5,7 @@ Dates are UTC.
 ## 2027-01-02
 
 - `0xbe56…d8b4` is a Siro team wallet, the one that pays TensorGrid for images while Replicate refuses jobs. It is on the team list before its first call to Siro, so its test calls never count as outside usage in `/api/stats` or toward the weekly buyback.
+- Prepaid balance for robots that pay from a smart account, in testing and closed to everyone else. One plain USDG transfer on Robinhood Chain tops it up, and each `vision-describe` call takes its $0.006 from it, so the robot does not pay gas per call. A transfer counts once and only for the account that sent it. Every call is signed by that account for that exact request, a failed call puts the price back, and a robot frozen in its registry cannot spend. These calls are not in `/api/ledger` or `/api/stats` yet.
 
 ## 2027-01-01
 

@@ -25,6 +25,7 @@ import { execute, prepare, routerCheck, routerPick } from "./run";
 import { Meter, metered } from "./meter";
 import { pickSummary } from "../shared/router";
 import { callListing, describeListing } from "./sell";
+import { accountInfo, balanceOf, finishCall, refundCall, takeFromBalance, topUp, type Taken } from "./prepaid";
 import { checkBurn, makeQuote, openFor, settleBurn } from "./siropay";
 import { NETWORK as SIRO_NETWORK, RETRY_SECONDS, decodeProof } from "../shared/siropay";
 import { isAddress } from "viem";
@@ -54,7 +55,7 @@ v1.use(
   cors({
     origin: "*",
     allowMethods: ["GET", "POST", "OPTIONS"],
-    allowHeaders: ["content-type", "payment-signature", "x-payment", "x-siro-holder", "x-siro-pass", "x-siro-fail-test", "x-siro-pay", "x-siro-payer", "x-siro-burn"],
+    allowHeaders: ["content-type", "payment-signature", "x-payment", "x-siro-holder", "x-siro-pass", "x-siro-fail-test", "x-siro-pay", "x-siro-payer", "x-siro-burn", "x-siro-balance"],
     exposeHeaders: ["payment-required", "payment-response"],
   }),
 );
@@ -159,10 +160,33 @@ v1.post("/results/:tx/forget", async (c) => {
 v1.get("/s/:id", describeListing);
 v1.post("/s/:id", callListing);
 
+// Prepaid balance for robot accounts (worker/prepaid.ts).
+v1.post("/prepaid", async (c) => {
+  // Each claim reads the chain before the signature can be checked.
+  if ((await overLimit(c.env.DB, `prepaid:${await hashIp(clientIp(c), c.env.IP_SALT)}`, 60, 3600)).limited) return err(c, 429, "rate_limited", "Too many top-up requests from here this hour. Try again later.");
+  try {
+    return c.json(await topUp(c.env, await c.req.json().catch(() => null)));
+  } catch (e) {
+    if (e instanceof Fail) return err(c, e.status, e.code, e.message);
+    throw e;
+  }
+});
+v1.get("/prepaid/:account", async (c) => {
+  c.header("Cache-Control", "no-store");
+  try {
+    return c.json(await accountInfo(c.env, c.req.param("account")));
+  } catch (e) {
+    if (e instanceof Fail) return err(c, e.status, e.code, e.message);
+    throw e;
+  }
+});
+
 v1.post("/:id", async (c) => {
   const r = byId(c.req.param("id"));
   if (!r) return err(c, 404, "not_found", `No resource ${c.req.param("id")}. See GET /v1/resources.`);
   if (Number(c.req.header("content-length") ?? 0) > 200_000) return err(c, 413, "body_too_large", "Body is larger than 200 KB.");
+  // A balance call signs the exact body text, so it is read as text before it is parsed.
+  if (c.req.header("x-siro-balance")) await c.req.text();
   return runTool(c, r, () =>
     c.req.json().catch(() => {
       throw new Fail(400, "invalid_json", "Body must be JSON.");
@@ -250,6 +274,10 @@ async function runTool(c: Context<{ Bindings: Env }>, r: Resource, readInput: ()
   // A burned $SIRO proof pays for the call instead of a stablecoin signature (worker/siropay.ts).
   const burnHeader = c.req.header("x-siro-burn");
   if (burnHeader && !paying) return runBurn(c, r, input, inputError, burnHeader);
+
+  // A signed call from a robot's prepaid balance (worker/prepaid.ts).
+  const balanceHeader = c.req.header("x-siro-balance");
+  if (balanceHeader && !paying && c.req.method === "POST") return runBalance(c, r, input, inputError, balanceHeader);
 
   // A wallet holding $SIRO gets its tier's discount. The quote is made for the address in x-siro-holder, and the
   // payment must then come from that same address, so the discount follows the coins on Robinhood Chain.
@@ -400,6 +428,36 @@ async function runBurn(c: Context<{ Bindings: Env }>, r: Resource, input: Record
     result,
     receipt: { network: SIRO_NETWORK, asset: "SIRO", amountUsd: q.usd / 1e6, siro: (Number(BigInt(q.siro_wei)) / 1e18).toString(), burned: true, payer: checked.payer, tx: proof.tx, ms, resultSha256: rr.sha },
   });
+}
+
+/** A call paid from a prepaid balance. A failed call puts the price back. */
+async function runBalance(c: Context<{ Bindings: Env }>, r: Resource, input: Record<string, unknown> | undefined, inputError: Fail | undefined, header: string) {
+  if (inputError) return err(c, inputError.status, inputError.code, inputError.message);
+  let taken: Taken;
+  try {
+    taken = await takeFromBalance(c.env, r, header, await c.req.text());
+  } catch (e) {
+    if (e instanceof Fail) return err(c, e.status, e.code, e.message);
+    throw e;
+  }
+  const started = Date.now();
+  const meter = new Meter();
+  let result: unknown;
+  try {
+    result = await execute(metered(await runEnv(c.env, r), meter), r, input!);
+  } catch (e) {
+    await refundCall(c.env, taken.id);
+    const back = { refunded: { account: taken.account, usd: taken.amount / 1e6, message: "The price is back in the balance. Sign a new call with a new nonce to try again." } };
+    if (e instanceof Fail) return c.json({ error: { code: e.code, message: e.message }, ...back }, e.status);
+    console.error(JSON.stringify({ event: "execute_crashed", resource: r.id, err: String((e as any)?.stack ?? e).slice(0, 500) }));
+    return c.json({ error: { code: "resource_failed", message: "Something broke while running this resource." }, ...back }, 502);
+  }
+  const ms = Date.now() - started;
+  const rr = await resultReceipt(result);
+  // If this write is lost the call stays "running" and the cron refunds it: the robot never pays twice.
+  await finishCall(c.env, taken.id, { ms, cost: meter.units(), resultSha: rr.sha }).catch((e) => console.error(JSON.stringify({ event: "prepaid_log_failed", err: String(e) })));
+  const left = await balanceOf(c.env, taken.account).catch(() => null);
+  return c.json({ resource: r.id, result, receipt: { prepaid: true, account: taken.account, amountUsd: taken.amount / 1e6, balanceUsd: left === null ? null : left / 1e6, ms, resultSha256: rr.sha } });
 }
 
 // GET quotes every tool, so scanners that probe with GET see a paid resource. The data tools can also be paid over
