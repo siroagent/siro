@@ -39,6 +39,9 @@
     "SIRO_PAY": "on",
     // USD a week Siro covers for calls paid in $SIRO, from the trading-fee share that used to buy and burn.
     "SIRO_PAY_WEEKLY_USD": "5",
+    // Prepaid balances for robot accounts (worker/prepaid.ts): "off", "team" (Siro's own wallets and PREPAID_TESTERS) or "on".
+    "PREPAID": "team",
+    "PREPAID_TESTERS": "",
     // Z-Image Turbo and FLUX.2 Pro run on TensorGrid while Replicate refuses jobs (worker/backup.ts). Spends at most TENSORGRID_DAILY_USD a UTC day.
     "TENSORGRID_BACKUP": "on",
     "TENSORGRID_DAILY_USD": "1",

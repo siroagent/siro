@@ -10,6 +10,7 @@ import { stockList } from "./markets";
 import { cdpEnabled, cdpFetch } from "./cdp";
 import { solanaCall, SOLANA_READS } from "./solana";
 import { SOLANA_CRON, refreshSolanaQuote } from "./solana-quote";
+import { refundStuck } from "./prepaid";
 import { samplePrice, siroPayInfo } from "./siropay";
 import { allRequirements, solanaTreasury } from "./x402";
 import { confirmPending, outsideTeam } from "./proof";
@@ -401,6 +402,8 @@ export default {
     const job = event.cron !== SOLANA_CRON ? onCron(env, event.cron) : owner && cdpEnabled(env) ? refreshSolanaQuote(env, owner) : Promise.resolve();
     // Every minute too: the $SIRO price log behind $SIRO quotes (worker/siropay.ts).
     if (event.cron === SOLANA_CRON) ctx.waitUntil(samplePrice(env).catch((e) => console.error(JSON.stringify({ event: "siro_price", err: String(e).slice(0, 200) }))));
+    // And prepaid calls whose worker died get their price back (worker/prepaid.ts).
+    if (event.cron === SOLANA_CRON) ctx.waitUntil(refundStuck(env).catch((e) => console.error(JSON.stringify({ event: "prepaid_refund", err: String(e).slice(0, 200) }))));
     // And while image, video and audio tools are paused for credit: has Replicate been topped up? (worker/credit.ts)
     if (event.cron === SOLANA_CRON) ctx.waitUntil(probeCredit(env, event.scheduledTime).catch((e) => console.error(JSON.stringify({ event: "credit_probe_failed", err: String(e).slice(0, 200) }))));
     ctx.waitUntil(job.catch((e) => console.error(JSON.stringify({ event: "cron", cron: event.cron, err: String(e) }))));

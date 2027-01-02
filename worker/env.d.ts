@@ -47,6 +47,10 @@ interface Env {
   SIRO_PAY?: string;
   /** USD a week Siro covers for calls paid by burning $SIRO. 0 or unset = no $SIRO quotes. */
   SIRO_PAY_WEEKLY_USD?: string;
+  /** Prepaid balances for robot accounts (worker/prepaid.ts): "off" (default), "team" (Siro's own wallets and PREPAID_TESTERS) or "on". */
+  PREPAID?: string;
+  /** Comma-separated accounts let in while PREPAID is "team". */
+  PREPAID_TESTERS?: string;
   /** .dev.vars only: lets localhost run resources without paying (header x-dev-free: 1). */
   DEV_FREE?: string;
 }
