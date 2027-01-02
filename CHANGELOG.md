@@ -2,6 +2,10 @@
 
 Dates are UTC.
 
+## 2027-01-02
+
+- `0xbe56…d8b4` is a Siro team wallet, the one that pays TensorGrid for images while Replicate refuses jobs. It is on the team list before its first call to Siro, so its test calls never count as outside usage in `/api/stats` or toward the weekly buyback.
+
 ## 2027-01-01
 
 - New tool `grok-4-7`: xAI's Grok 4.7 for $0.07, through Cloudflare AI Gateway like the Claude and Gemini models. Reasoning runs at the low setting and is never returned, only the answer. The answer can be up to 2,048 tokens, as with the other language models.
